@@ -357,7 +357,7 @@
   "admin_create_admin_sub": "Ajouter un nouveau compte administrateur",
   "admin_global_settings": "Paramètres globaux",
   "admin_global_settings_sub": "Maintenance, commissions et permissions",
-  "admin_logout": "Se déconnecter (Logout)",
+  "admin_logout": "Se déconnecter ",
   "admin_edit_profile": "Modifier mon profil",
   "admin_new_category": "Nouvelle catégorie",
   "admin_active_categories_sub": "actives",

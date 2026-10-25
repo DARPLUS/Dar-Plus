@@ -25,17 +25,18 @@ class LocaleProvider extends ChangeNotifier {
 
   Future<void> setLocale(Locale newLocale, [BuildContext? context]) async {
     if (!['fr', 'en', 'ar'].contains(newLocale.languageCode)) return;
-    _locale = newLocale;
-    notifyListeners();
-
     if (context != null && context.mounted) {
       await context.setLocale(newLocale);
     }
+
+    _locale = newLocale;
 
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_prefKey, newLocale.languageCode);
     } catch (_) {}
+
+    notifyListeners();
   }
 
   bool get isArabic => _locale.languageCode == 'ar';

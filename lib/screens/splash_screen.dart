@@ -41,11 +41,10 @@ class _SplashScreenState extends State<SplashScreen>
 
     _fadeController.forward();
 
-    // Vérifier si un utilisateur est déjà connecté (session persistante ou redirect Google)
     _timer = Timer(const Duration(milliseconds: 500), () async {
       if (!mounted) return;
 
-      // 1. Sur Web : vérifier d'abord un résultat de redirect Google en attente
+   
       if (kIsWeb) {
         try {
           final redirectResult = await FirebaseAuth.instance
@@ -60,7 +59,6 @@ class _SplashScreenState extends State<SplashScreen>
         } catch (_) {}
       }
 
-      // 2. Vérifier si un utilisateur est déjà connecté (session persistante)
       final currentUser = FirebaseAuth.instance.currentUser;
       if (currentUser != null && mounted) {
         try {
@@ -99,7 +97,6 @@ class _SplashScreenState extends State<SplashScreen>
         } catch (_) {}
       }
 
-      // 3. Pas de session → aller vers Onboarding après 4 secondes
       await Future.delayed(const Duration(seconds: 3));
       if (mounted) {
         Navigator.of(context).pushReplacement(
@@ -177,7 +174,7 @@ class _SplashScreenState extends State<SplashScreen>
       backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
       body: Stack(
         children: [
-          // Background subtle ambient radial gradient
+
           Positioned.fill(
             child: Container(
               decoration: BoxDecoration(

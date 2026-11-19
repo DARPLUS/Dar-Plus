@@ -23,7 +23,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
   bool _isLocating = false;
   bool _isSubmitting = false;
 
-  // ── Services d'urgence (titleKey maps to i18n) ───────────────────────────
+  //  services d'urgence 
   static const List<Map<String, dynamic>> _urgencyServices = [
     {
       'titleKey': 'urgency_plumbing',
@@ -81,7 +81,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
     _loadClientAddress();
   }
 
-  // ── Charge l'adresse depuis le profil Firestore ──────────────────────────
+  //  charge l'adresse depuis le profil  
   Future<void> _loadClientAddress() async {
     setState(() => _loadingAddress = true);
     try {
@@ -103,7 +103,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
     if (mounted) setState(() => _loadingAddress = false);
   }
 
-  // ── Géolocalisation via navigateur (Web) ─────────────────────────────────
+  //  géolocalisation
   Future<void> _detectLocation() async {
     setState(() => _isLocating = true);
 
@@ -136,7 +136,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
         });
       }
     } catch (_) {
-      // Fallback : recharger depuis le profil
+      // recharger depuis le profil
       await _loadClientAddress();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -151,7 +151,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
     }
   }
 
-  // ── Dialog modifier l'adresse ────────────────────────────────────────────
+  //  modifier l'adresse 
   void _editAddress() async {
     final ctrl = TextEditingController(text: _currentAddress);
     final formKey = GlobalKey<FormState>();
@@ -218,7 +218,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
     }
   }
 
-  // ── Confirmation et envoi urgence ────────────────────────────────────────
+  //  confirmation et envoi urgence 
   Future<void> _confirmUrgency() async {
     if (_selectedServiceIndex == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -388,7 +388,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
       backgroundColor: bg,
       body: CustomScrollView(
         slivers: [
-          // ── AppBar rouge urgence ────────────────────────────────
+          //  AppBar rouge urgence 
           SliverAppBar(
             pinned: true,
             backgroundColor: const Color(0xFFDC2626),
@@ -469,7 +469,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // ── Titre section ────────────────────────────────
+                  //  titre section 
                   Row(
                     children: [
                       const Icon(Icons.bolt_rounded, size: 20),
@@ -486,7 +486,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
                   ),
                   const SizedBox(height: 14),
 
-                  // ── Liste des services ────────────────────────────
+                  //  liste des services 
                   ..._urgencyServices.asMap().entries.map((entry) {
                     final i = entry.key;
                     final svc = entry.value;
@@ -621,7 +621,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
 
                   const SizedBox(height: 6),
 
-                  // ── Position actuelle ────────────────────────────
+                  //  position actuelle 
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -784,7 +784,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
                   _buildAvailablePros(isDark, titleColor),
                   const SizedBox(height: 16),
 
-                  // ── Bandeau avertissement ────────────────────────
+                  //  bandeau avertissement 
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -820,7 +820,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
         ],
       ),
 
-      // ── Bouton Envoyer ───────────────────────────────────────────
+      //  bouton envoyer 
       bottomNavigationBar: Container(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         decoration: BoxDecoration(
@@ -970,7 +970,7 @@ class _UrgencyScreenState extends State<UrgencyScreen> {
   }
 }
 
-// ── Widget helper ─────────────────────────────────────────────────────────────
+//  Widget helper ─
 class _ConfirmRow extends StatelessWidget {
   final String label;
   final String value;
@@ -993,7 +993,6 @@ class _ConfirmRow extends StatelessWidget {
   }
 }
 
-// ── CustomPainter : grille carte simulée ─────────────────────────────────────
 class _MapGridPainter extends CustomPainter {
   final bool isDark;
   const _MapGridPainter({required this.isDark});

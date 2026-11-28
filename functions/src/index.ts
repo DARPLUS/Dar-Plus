@@ -200,6 +200,104 @@ async function requireSuperAdmin(uid: string): Promise<void> {
   }
 }
 
+export const updateManagedAdminProfile = onCall(
+  callableOptions,
+  async (request) => {
+    const actorUid = requireAuthenticatedUid(request.auth?.uid);
+    await requireSuperAdmin(actorUid);
+
+    const uid = typeof request.data?.uid === 'string'
+      ? request.data.uid.trim()
+      : '';
+    const fullName = typeof request.data?.fullName === 'string'
+      ? request.data.fullName.trim()
+      : '';
+    const phone = typeof request.data?.phone === 'string'
+      ? request.data.phone.trim()
+      : '';
+    const email = typeof request.data?.email === 'string'
+      ? request.data.email.trim().toLowerCase()
+      : '';
+    if (!uid || !fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new HttpsError('invalid-argument', 'Informations administrateur invalides.');
+    }
+
+    const targetRef = db.collection('users').doc(uid);
+    const targetSnapshot = await targetRef.get();
+    if (!targetSnapshot.exists || targetSnapshot.data()?.role !== 'admin') {
+      throw new HttpsError('not-found', 'Compte administrateur introuvable.');
+    }
+    const previousEmail = String(targetSnapshot.data()?.email ?? '').trim().toLowerCase();
+    if (previousEmail === 'admin@darplus.tn') {
+      throw new HttpsError('permission-denied', 'Le compte racine ne peut pas être modifié ici.');
+    }
+
+    const authChanges: { displayName: string; email?: string } = { displayName: fullName };
+    if (email !== previousEmail) authChanges.email = email;
+    await auth.updateUser(uid, authChanges);
+    await targetRef.update({
+      fullName,
+      phone,
+      email,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    const actor = await db.collection('users').doc(actorUid).get();
+    await db.collection('security_logs').add({
+      action: 'Modification profil administrateur',
+      actorEmail: String(actor.data()?.email ?? request.auth?.token.email ?? ''),
+      target: email,
+      targetUid: uid,
+      details: 'Nom, téléphone ou adresse e-mail mis à jour.',
+      severity: 'warning',
+      timestamp: FieldValue.serverTimestamp(),
+    });
+    return { success: true };
+  },
+);
+
+export const deleteManagedAdmin = onCall(
+  callableOptions,
+  async (request) => {
+    const actorUid = requireAuthenticatedUid(request.auth?.uid);
+    await requireSuperAdmin(actorUid);
+
+    const uid = typeof request.data?.uid === 'string'
+      ? request.data.uid.trim()
+      : '';
+    if (!uid || uid === actorUid) {
+      throw new HttpsError('invalid-argument', 'Compte administrateur invalide.');
+    }
+    const targetRef = db.collection('users').doc(uid);
+    const targetSnapshot = await targetRef.get();
+    if (!targetSnapshot.exists || targetSnapshot.data()?.role !== 'admin') {
+      throw new HttpsError('not-found', 'Compte administrateur introuvable.');
+    }
+    const targetData = targetSnapshot.data() ?? {};
+    const email = String(targetData.email ?? '').trim().toLowerCase();
+    if (email === 'admin@darplus.tn') {
+      throw new HttpsError('permission-denied', 'Le compte racine ne peut pas être supprimé.');
+    }
+
+    const actor = await db.collection('users').doc(actorUid).get();
+    await db.collection('security_logs').add({
+      action: 'Suppression Administrateur',
+      actorEmail: String(actor.data()?.email ?? request.auth?.token.email ?? ''),
+      target: email || uid,
+      targetUid: uid,
+      details: `Compte administrateur ${String(targetData.fullName ?? email)} supprimé.`,
+      severity: 'critical',
+      timestamp: FieldValue.serverTimestamp(),
+    });
+    try {
+      await auth.deleteUser(uid);
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'auth/user-not-found') throw error;
+    }
+    await targetRef.delete();
+    return { success: true };
+  },
+);
+
 function parseBookingAmount(value: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
     return roundTnd(value);

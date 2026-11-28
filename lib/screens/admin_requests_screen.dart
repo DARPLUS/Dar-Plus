@@ -1,4 +1,5 @@
 import '../widgets/admin_dashboard_charts.dart';
+import '../widgets/admin_camera_capture.dart' as admin_camera;
 
 import 'dart:async';
 import 'dart:convert';
@@ -16,6 +17,7 @@ import '../providers/locale_provider.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart' as firebase_core;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
@@ -72,6 +74,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
   // User management tab filters
   String _userRoleFilter = 'tous';
   final TextEditingController _userSearchController = TextEditingController();
+  bool _isGlobalSearchFocused = false;
   late String _currentAdminName;
   late String _currentAdminRole;
   String _currentAdminEmail = 'admin@darplus.tn';
@@ -90,6 +93,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
   String _promoSearch = '';
   String _promoStatusFilter = 'Tous les statuts';
   String _categorySearch = '';
+  int _categoryCurrentPage = 1;
+  int _adminAccountsCurrentPage = 1;
+  final Set<String> _adminAccessUpdating = <String>{};
 
   bool get isSuperAdmin =>
       _currentAdminRole.toLowerCase() == 'super_admin' ||
@@ -110,12 +116,18 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
   String _proServiceFilter = 'Tous les métiers';
   bool _proNewestFirst = true;
   String _bookingSearch = '';
+  int _bookingCurrentPage = 1;
   String _bookingStatusFilter = 'Tous les statuts';
   String _bookingPeriodFilter = '30 derniers jours';
   String _paymentStatusFilter = 'Tous les statuts';
   String _paymentSearch = '';
+  int _paymentCurrentPage = 1;
   String _reviewSearch = '';
+  int _securityLogsPage = 1;
   String _reviewRatingFilter = 'Toutes les notes';
+  int _reviewCurrentPage = 1;
+  int _reportCurrentPage = 1;
+  int _promoCurrentPage = 1;
   final TextEditingController _proTableSearchController =
       TextEditingController();
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
@@ -807,15 +819,20 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
 
   Future<void> _pickAdminImage(ImageSource source) async {
     try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
-        source: source,
-        maxWidth: 512,
-        maxHeight: 512,
-        imageQuality: 70,
-      );
-      if (picked != null) {
-        final Uint8List bytes = await picked.readAsBytes();
+      Uint8List? bytes;
+      if (kIsWeb && source == ImageSource.camera) {
+        bytes = await admin_camera.captureAdminCameraImage(context);
+      } else {
+        final picker = ImagePicker();
+        final picked = await picker.pickImage(
+          source: source,
+          maxWidth: 512,
+          maxHeight: 512,
+          imageQuality: 70,
+        );
+        if (picked != null) bytes = await picked.readAsBytes();
+      }
+      if (bytes != null) {
         final base64Str = base64Encode(bytes);
         setState(() {
           _adminPhotoBase64 = base64Str;
@@ -2179,6 +2196,12 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     labelText: 'Motif du refus',
                     hintText: 'Expliquez la raison du refus...',
                     border: OutlineInputBorder(),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(
+                        color: Color(0xFF0D756F),
+                        width: 2,
+                      ),
+                    ),
                   ),
                   validator: (value) => (value ?? '').trim().isEmpty
                       ? 'Le motif est obligatoire.'
@@ -2781,9 +2804,29 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           builder: (context, constraints) {
             final isDesktop = constraints.maxWidth >= 900;
 
-            final bodyContent = IndexedStack(
-              index: _currentBottomNavIndex,
-              children: [
+            final bodyContent = Theme(
+              data: Theme.of(context).copyWith(
+                dividerColor: _borderColor,
+                dataTableTheme: DataTableThemeData(
+                  headingRowColor: WidgetStatePropertyAll(_cardBg),
+                  dataRowColor: WidgetStatePropertyAll(_cardBg),
+                  headingTextStyle: TextStyle(
+                    color: _textSecondary,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                  dataTextStyle: TextStyle(color: _textPrimary, fontSize: 12),
+                  dividerThickness: 1,
+                  headingRowHeight: 44,
+                  dataRowMinHeight: 58,
+                  dataRowMaxHeight: 68,
+                  horizontalMargin: 18,
+                  columnSpacing: 24,
+                ),
+              ),
+              child: IndexedStack(
+                index: _currentBottomNavIndex,
+                children: [
                 _buildDashboardTab(pendingList),
                 _buildUsersTab(),
                 _buildValidationsTab(allList),
@@ -2794,7 +2837,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 _buildPaymentsAdminTab(),
                 _buildReviewsAdminTab(),
                 _buildPromotionsAdminTab(),
-              ],
+                ],
+              ),
             );
 
             if (isDesktop) {
@@ -3376,71 +3420,86 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         children: [
           // Search box
           Expanded(
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 480),
-              height: 40,
-              decoration: BoxDecoration(
-                color: _isDark
-                    ? const Color(0xFF0F172A)
-                    : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: _borderColor),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                children: [
-                  Icon(Icons.search_rounded, size: 18, color: _textSecondary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _userSearchController,
-                      onChanged: (val) {
-                        setState(() {
-                          _clientSearchQuery = val;
-                          _proSearchQuery = val;
-                          _proCurrentPage = 1;
-                          if (val.trim().isNotEmpty &&
-                              _currentBottomNavIndex == 0) {
-                            _currentBottomNavIndex = 1;
-                          }
-                        });
-                      },
-                      decoration: InputDecoration(
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                        hintText:
-                            'Rechercher un client, un pro, une intervention...',
-                        hintStyle: TextStyle(
+            child: Focus(
+              onFocusChange: (hasFocus) {
+                if (_isGlobalSearchFocused != hasFocus) {
+                  setState(() => _isGlobalSearchFocused = hasFocus);
+                }
+              },
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 480),
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _isGlobalSearchFocused
+                        ? const Color(0xFF0D756F)
+                        : _borderColor,
+                    width: _isGlobalSearchFocused ? 1.5 : 1,
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    Icon(Icons.search_rounded, size: 18, color: _textSecondary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: _userSearchController,
+                        onChanged: (val) {
+                          setState(() {
+                            _clientSearchQuery = val;
+                            _proSearchQuery = val;
+                            _proCurrentPage = 1;
+                            if (val.trim().isNotEmpty &&
+                                _currentBottomNavIndex == 0) {
+                              _currentBottomNavIndex = 1;
+                            }
+                          });
+                        },
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          disabledBorder: InputBorder.none,
+                          filled: false,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                          hintText: 'Rechercher un client, un pro, une intervention...',
+                          hintStyle: TextStyle(
+                            color: _textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        style: TextStyle(color: _textPrimary, fontSize: 13),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: _borderColor),
+                      ),
+                      child: Text(
+                        '⌘K',
+                        style: TextStyle(
                           color: _textSecondary,
-                          fontSize: 13,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                      style: TextStyle(color: _textPrimary, fontSize: 13),
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _isDark
-                          ? const Color(0xFF1E293B)
-                          : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: _borderColor),
-                    ),
-                    child: Text(
-                      '⌘K',
-                      style: TextStyle(
-                        color: _textSecondary,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -3567,7 +3626,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       case 0:
         return 'admin_dashboard'.tr();
       case 1:
-        return _userRoleFilter == 'client' ? 'admin_clients'.tr() : 'admin_users'.tr();
+        return _userRoleFilter == 'client'
+            ? 'admin_clients'.tr()
+            : 'admin_users'.tr();
       case 2:
         return 'admin_professionals'.tr();
       case 3:
@@ -4882,7 +4943,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   final booking = doc.data();
                   final service = (booking['serviceType'] ?? 'Service')
                       .toString();
-                  return ListTile(
+                  return Material(
+                    color: Colors.transparent,
+                    child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const CircleAvatar(
                       backgroundColor: Color(0xFFE6F4F1),
@@ -4905,6 +4968,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       style: TextStyle(fontSize: 11.5, color: _textSecondary),
                     ),
                     onTap: () => _showBookingOverviewDetails(doc.id, booking),
+                    ),
                   );
                 }).toList(),
               );
@@ -4999,7 +5063,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       booking['baseAmount'] ??
                       booking['price'] ??
                       '—';
-                  return ListTile(
+                  return Material(
+                    color: Colors.transparent,
+                    child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const CircleAvatar(
                       backgroundColor: Color(0xFFE6F4F1),
@@ -5031,6 +5097,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       ),
                     ),
                     onTap: () => _showBookingOverviewDetails(doc.id, booking),
+                    ),
                   );
                 }).toList(),
               );
@@ -5194,9 +5261,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 color: Color(0xFF0D544E),
               ),
               title: Text('admin_interventions_csv'.tr()),
-              subtitle: Text(
-                'admin_copy_bookings_help'.tr(),
-              ),
+              subtitle: Text('admin_copy_bookings_help'.tr()),
               onTap: () async {
                 Navigator.pop(ctx);
                 final messenger = ScaffoldMessenger.of(context);
@@ -5256,9 +5321,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 color: Color(0xFF4338CA),
               ),
               title: Text('admin_users_csv'.tr()),
-              subtitle: Text(
-                'admin_copy_users_help'.tr(),
-              ),
+              subtitle: Text('admin_copy_users_help'.tr()),
               onTap: () async {
                 Navigator.pop(ctx);
                 final messenger = ScaffoldMessenger.of(context);
@@ -5310,9 +5373,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 color: Color(0xFF0D544E),
               ),
               title: Text('admin_applications_csv'.tr()),
-              subtitle: Text(
-                'admin_copy_applications_help'.tr(),
-              ),
+              subtitle: Text('admin_copy_applications_help'.tr()),
               onTap: () async {
                 Navigator.pop(ctx);
                 final messenger = ScaffoldMessenger.of(context);
@@ -5373,9 +5434,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 color: Color(0xFFDC2626),
               ),
               title: Text('admin_monthly_financial_summary'.tr()),
-              subtitle: Text(
-                'admin_completed_jobs_total_help'.tr(),
-              ),
+              subtitle: Text('admin_completed_jobs_total_help'.tr()),
               onTap: () {
                 Navigator.pop(ctx);
                 _showMonthlyFinancialSummary();
@@ -5398,7 +5457,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: _cardBg,
-        title: Text('admin_financial_summary'.tr(), style: TextStyle(color: _textPrimary)),
+        title: Text(
+          'admin_financial_summary'.tr(),
+          style: TextStyle(color: _textPrimary),
+        ),
         content: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance.collection('bookings').snapshots(),
           builder: (context, snapshot) {
@@ -5578,6 +5640,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       ),
             );
         final count = rows.length;
+        const pageSize = 8;
+        final pageCount = max(1, (count / pageSize).ceil());
+        final currentPage = _bookingCurrentPage.clamp(1, pageCount);
+        final visibleRows = rows
+            .skip((currentPage - 1) * pageSize)
+            .take(pageSize)
+            .toList();
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
           child: Column(
@@ -5591,6 +5660,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 onExport: _exportAdminBookings,
               ),
               Container(
+                width: double.infinity,
                 decoration: BoxDecoration(
                   color: _cardBg,
                   border: Border.all(color: _borderColor),
@@ -5600,9 +5670,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
+                      child: Row(
                         children: [
                           SizedBox(
                             width: 340,
@@ -5611,11 +5679,18 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                 prefixIcon: Icon(Icons.search_rounded),
                                 hintText: 'Rechercher dans cette liste...',
                                 border: OutlineInputBorder(),
+                                focusedBorder: OutlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: Color(0xFF0D756F),
+                                    width: 2,
+                                  ),
+                                ),
                               ),
                               onChanged: (v) =>
                                   setState(() => _bookingSearch = v),
                             ),
                           ),
+                          const Spacer(),
                           _filterDropdown(
                             _bookingStatusFilter,
                             [
@@ -5635,6 +5710,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                               'annulee': 'Annulée',
                             },
                           ),
+                          const SizedBox(width: 10),
                           _filterDropdown(_bookingPeriodFilter, [
                             '7 derniers jours',
                             '30 derniers jours',
@@ -5676,9 +5752,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ),
                       )
                     else
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: DataTable(
+                      _fullWidthAdminTable(
+                        DataTable(
                           columns: const [
                             DataColumn(label: Text('RÉFÉRENCE')),
                             DataColumn(label: Text('CLIENT')),
@@ -5688,7 +5763,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             DataColumn(label: Text('MONTANT')),
                             DataColumn(label: Text('STATUT')),
                           ],
-                          rows: rows.map((doc) {
+                          rows: visibleRows.map((doc) {
                             final b = doc.data();
                             final date = _bookingDate(b);
                             final amount =
@@ -5761,15 +5836,46 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           horizontal: 18,
                           vertical: 12,
                         ),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            '$count résultat${count > 1 ? 's' : ''}',
-                            style: TextStyle(
-                              color: _textSecondary,
-                              fontSize: 11,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '$count résultat${count > 1 ? 's' : ''}',
+                              style: TextStyle(
+                                color: _textSecondary,
+                                fontSize: 11,
+                              ),
                             ),
-                          ),
+                            Row(
+                              children: [
+                                _buildPaginationButton(
+                                  '‹',
+                                  currentPage == 1,
+                                  currentPage > 1
+                                      ? () => setState(
+                                          () => _bookingCurrentPage--,
+                                        )
+                                      : () {},
+                                ),
+                                const SizedBox(width: 6),
+                                _buildPaginationButton(
+                                  '$currentPage/$pageCount',
+                                  true,
+                                  () {},
+                                ),
+                                const SizedBox(width: 6),
+                                _buildPaginationButton(
+                                  '›',
+                                  currentPage == pageCount,
+                                  currentPage < pageCount
+                                      ? () => setState(
+                                          () => _bookingCurrentPage++,
+                                        )
+                                      : () {},
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
                   ],
@@ -5811,6 +5917,45 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       ),
     ),
   );
+
+  Widget _adminTableToolbar({
+    required Widget searchField,
+    required List<Widget> trailing,
+    double searchWidth = 340,
+  }) => LayoutBuilder(
+    builder: (context, constraints) {
+      if (constraints.maxWidth < 760) {
+        return Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [SizedBox(width: min(searchWidth, constraints.maxWidth), child: searchField), ...trailing],
+        );
+      }
+      return Row(
+        children: [
+          SizedBox(width: searchWidth, child: searchField),
+          const Spacer(),
+          for (var i = 0; i < trailing.length; i++) ...[
+            if (i > 0) const SizedBox(width: 12),
+            trailing[i],
+          ],
+        ],
+      );
+    },
+  );
+
+  Widget _fullWidthAdminTable(DataTable table, {double minWidth = 0}) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final tableWidth = max(constraints.maxWidth, minWidth);
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SizedBox(width: tableWidth, child: table),
+          );
+        },
+      );
 
   Widget _bookingStatusChip(String status) {
     final color = status == 'terminee'
@@ -5948,6 +6093,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           .contains(_paymentSearch.toLowerCase())),
             )
             .toList();
+        const pageSize = 8;
+        final pageCount = max(1, (payments.length / pageSize).ceil());
+        final currentPage = _paymentCurrentPage.clamp(1, pageCount);
+        final visiblePayments = payments
+            .skip((currentPage - 1) * pageSize)
+            .take(pageSize)
+            .toList();
         final successful = (snapshot.data ?? const <PaymentModel>[])
             .where((p) => p.isSuccess)
             .toList();
@@ -6006,6 +6158,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 ),
                 const SizedBox(height: 18),
                 Container(
+                  width: double.infinity,
                   decoration: BoxDecoration(
                     color: _cardBg,
                     border: Border.all(color: _borderColor),
@@ -6015,22 +6168,25 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.all(16),
-                        child: Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: [
-                            SizedBox(
-                              width: 340,
-                              child: TextField(
+                        child: _adminTableToolbar(
+                          searchField: TextField(
                                 decoration: const InputDecoration(
                                   prefixIcon: Icon(Icons.search),
                                   hintText: 'Rechercher une transaction...',
                                   border: OutlineInputBorder(),
+                                  focusedBorder: OutlineInputBorder(
+                                    borderSide: BorderSide(
+                                      color: Color(0xFF0D756F),
+                                      width: 2,
+                                    ),
+                                  ),
                                 ),
-                                onChanged: (v) =>
-                                    setState(() => _paymentSearch = v),
+                                onChanged: (v) => setState(() {
+                                  _paymentSearch = v;
+                                  _paymentCurrentPage = 1;
+                                }),
                               ),
-                            ),
+                          trailing: [
                             _filterDropdown(
                               _paymentStatusFilter,
                               [
@@ -6040,7 +6196,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                 'echec',
                                 'annule',
                               ],
-                              (v) => setState(() => _paymentStatusFilter = v!),
+                              (v) => setState(() {
+                                _paymentStatusFilter = v!;
+                                _paymentCurrentPage = 1;
+                              }),
                               labels: const {
                                 'succes': 'Confirmé',
                                 'en_attente': 'En attente',
@@ -6060,9 +6219,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           ),
                         )
                       else
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: DataTable(
+                        _fullWidthAdminTable(
+                          DataTable(
                             columns: const [
                               DataColumn(label: Text('RÉFÉRENCE')),
                               DataColumn(label: Text('UTILISATEUR')),
@@ -6072,7 +6230,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                               DataColumn(label: Text('DATE')),
                               DataColumn(label: Text('STATUT')),
                             ],
-                            rows: payments
+                            rows: visiblePayments
                                 .map(
                                   (p) => DataRow(
                                     cells: [
@@ -6113,15 +6271,46 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ),
                       Padding(
                         padding: const EdgeInsets.all(14),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            '${payments.length} transaction${payments.length > 1 ? 's' : ''}',
-                            style: TextStyle(
-                              color: _textSecondary,
-                              fontSize: 11,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${payments.length} transaction${payments.length > 1 ? 's' : ''}',
+                              style: TextStyle(
+                                color: _textSecondary,
+                                fontSize: 11,
+                              ),
                             ),
-                          ),
+                            Row(
+                              children: [
+                                _buildPaginationButton(
+                                  '‹',
+                                  currentPage == 1,
+                                  currentPage > 1
+                                      ? () => setState(
+                                          () => _paymentCurrentPage--,
+                                        )
+                                      : () {},
+                                ),
+                                const SizedBox(width: 6),
+                                _buildPaginationButton(
+                                  '$currentPage/$pageCount',
+                                  true,
+                                  () {},
+                                ),
+                                const SizedBox(width: 6),
+                                _buildPaginationButton(
+                                  '›',
+                                  currentPage == pageCount,
+                                  currentPage < pageCount
+                                      ? () => setState(
+                                          () => _paymentCurrentPage++,
+                                        )
+                                      : () {},
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -6401,6 +6590,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               (_reviewSearch.isEmpty ||
                   haystack.contains(_reviewSearch.toLowerCase()));
         }).toList();
+        const reviewPageSize = 8;
+        final reviewPageCount = max(1, (reviews.length / reviewPageSize).ceil());
+        final reviewPage = _reviewCurrentPage.clamp(1, reviewPageCount).toInt();
+        final visibleReviews = reviews
+            .skip((reviewPage - 1) * reviewPageSize)
+            .take(reviewPageSize)
+            .toList();
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
           child: Column(
@@ -6413,6 +6609,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 onExport: _exportAdminReviews,
               ),
               Container(
+                width: double.infinity,
                 decoration: BoxDecoration(
                   color: _cardBg,
                   border: Border.all(color: _borderColor),
@@ -6422,26 +6619,32 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        children: [
-                          SizedBox(
-                            width: 340,
-                            child: TextField(
+                      child: _adminTableToolbar(
+                        searchField: TextField(
                               decoration: const InputDecoration(
                                 prefixIcon: Icon(Icons.search_rounded),
                                 hintText: 'Rechercher dans cette liste...',
                                 border: OutlineInputBorder(),
+                                focusedBorder: OutlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: Color(0xFF0D756F),
+                                    width: 2,
+                                  ),
+                                ),
                               ),
-                              onChanged: (v) =>
-                                  setState(() => _reviewSearch = v),
+                              onChanged: (v) => setState(() {
+                                _reviewSearch = v;
+                                _reviewCurrentPage = 1;
+                              }),
                             ),
-                          ),
+                        trailing: [
                           _filterDropdown(
                             _reviewRatingFilter,
                             const ['Toutes les notes', '5', '4', '3', '2', '1'],
-                            (v) => setState(() => _reviewRatingFilter = v!),
+                            (v) => setState(() {
+                              _reviewRatingFilter = v!;
+                              _reviewCurrentPage = 1;
+                            }),
                             labels: const {
                               '5': '5 étoiles',
                               '4': '4 étoiles',
@@ -6487,9 +6690,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ),
                       )
                     else
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: DataTable(
+                      _fullWidthAdminTable(
+                        DataTable(
                           columns: const [
                             DataColumn(label: Text('AUTEUR')),
                             DataColumn(label: Text('PROFESSIONNEL')),
@@ -6498,7 +6700,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             DataColumn(label: Text('DATE')),
                             DataColumn(label: Text('ACTION')),
                           ],
-                          rows: reviews.map((doc) {
+                          rows: visibleReviews.map((doc) {
                             final r = doc.data();
                             final author =
                                 (r['reviewerName'] ??
@@ -6579,10 +6781,12 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                   ),
                                 ),
                                 DataCell(
-                                  OutlinedButton(
+                                  IconButton(
+                                    tooltip: 'Consulter l’avis',
                                     onPressed: () =>
                                         _showReviewDetails(doc.id, r),
-                                    child: const Text('Consulter'),
+                                    icon: const Icon(Icons.visibility_outlined),
+                                    color: const Color(0xFF0D544E),
                                   ),
                                 ),
                               ],
@@ -6596,15 +6800,24 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           horizontal: 18,
                           vertical: 12,
                         ),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            '${reviews.length} résultat${reviews.length > 1 ? 's' : ''}',
-                            style: TextStyle(
-                              color: _textSecondary,
-                              fontSize: 11,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${reviews.length} résultat${reviews.length > 1 ? 's' : ''}',
+                                style: TextStyle(color: _textSecondary, fontSize: 11),
+                              ),
                             ),
-                          ),
+                            _buildPaginationButton('‹', reviewPage > 1, () {
+                              if (reviewPage > 1) setState(() => _reviewCurrentPage = reviewPage - 1);
+                            }),
+                            const SizedBox(width: 6),
+                            _buildPaginationButton('$reviewPage/$reviewPageCount', true, () {}),
+                            const SizedBox(width: 6),
+                            _buildPaginationButton('›', reviewPage < reviewPageCount, () {
+                              if (reviewPage < reviewPageCount) setState(() => _reviewCurrentPage = reviewPage + 1);
+                            }),
+                          ],
                         ),
                       ),
                   ],
@@ -7018,6 +7231,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           DateTime.fromMillisecondsSinceEpoch(0),
                     ),
           );
+      const promoPageSize = 8;
+      final promoPageCount = max(1, (promos.length / promoPageSize).ceil());
+      final promoPage = _promoCurrentPage.clamp(1, promoPageCount).toInt();
+      final visiblePromos = promos.skip((promoPage - 1) * promoPageSize).take(promoPageSize).toList();
       return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
         child: Column(
@@ -7029,21 +7246,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               icon: Icons.local_offer_outlined,
               onExport: _exportPromotions,
             ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: FilledButton.icon(
-                  onPressed: _showCreatePromoDialog,
-                  icon: const Icon(Icons.add_rounded),
-                  label: const Text('Créer un code promotionnel'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0D544E),
-                  ),
-                ),
-              ),
-            ),
             Container(
+              width: double.infinity,
               decoration: BoxDecoration(
                 color: _cardBg,
                 border: Border.all(color: _borderColor),
@@ -7053,28 +7257,49 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(16),
-                    child: Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        SizedBox(
-                          width: 340,
-                          child: TextField(
+                    child: _adminTableToolbar(
+                      searchField: TextField(
                             decoration: const InputDecoration(
                               prefixIcon: Icon(Icons.search_rounded),
                               hintText: 'Rechercher dans cette liste...',
                               border: OutlineInputBorder(),
+                              focusedBorder: OutlineInputBorder(
+                                borderSide: BorderSide(
+                                  color: Color(0xFF0D756F),
+                                  width: 2,
+                                ),
+                              ),
                             ),
-                            onChanged: (v) => setState(() => _promoSearch = v),
+                            onChanged: (v) => setState(() {
+                              _promoSearch = v;
+                              _promoCurrentPage = 1;
+                            }),
                           ),
-                        ),
+                      trailing: [
                         _filterDropdown(_promoStatusFilter, const [
                           'Tous les statuts',
                           'Actif',
                           'Planifié',
                           'Expiré',
                           'Inactif',
-                        ], (v) => setState(() => _promoStatusFilter = v!)),
+                        ], (v) => setState(() {
+                          _promoStatusFilter = v!;
+                          _promoCurrentPage = 1;
+                        })),
+                        OutlinedButton.icon(
+                          onPressed: _showCreatePromoDialog,
+                          icon: const Icon(Icons.add_rounded, color: Color(0xFF0D756F)),
+                          label: const Text('Créer une promotion'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _textPrimary,
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            side: BorderSide(color: _borderColor),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -7109,9 +7334,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       ),
                     )
                   else
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: DataTable(
+                    _fullWidthAdminTable(
+                      DataTable(
                         columns: const [
                           DataColumn(label: Text('CODE')),
                           DataColumn(label: Text('RÉDUCTION')),
@@ -7120,7 +7344,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           DataColumn(label: Text('STATUT')),
                           DataColumn(label: Text('ACTIONS')),
                         ],
-                        rows: promos.map((doc) {
+                        rows: visiblePromos.map((doc) {
                           final p = doc.data();
                           final code = (p['code'] ?? doc.id).toString();
                           final discount = p['discount'];
@@ -7204,12 +7428,15 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         horizontal: 18,
                         vertical: 12,
                       ),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '${promos.length} résultat${promos.length > 1 ? 's' : ''}',
-                          style: TextStyle(color: _textSecondary, fontSize: 11),
-                        ),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text('${promos.length} résultat${promos.length > 1 ? 's' : ''}', style: TextStyle(color: _textSecondary, fontSize: 11))),
+                          _buildPaginationButton('‹', promoPage > 1, () { if (promoPage > 1) setState(() => _promoCurrentPage = promoPage - 1); }),
+                          const SizedBox(width: 6),
+                          _buildPaginationButton('$promoPage/$promoPageCount', true, () {}),
+                          const SizedBox(width: 6),
+                          _buildPaginationButton('›', promoPage < promoPageCount, () { if (promoPage < promoPageCount) setState(() => _promoCurrentPage = promoPage + 1); }),
+                        ],
                       ),
                     ),
                 ],
@@ -8017,6 +8244,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final isDesktop = constraints.maxWidth >= 1000;
+            final clientTableWidth = isDesktop
+                ? max(1016.0, constraints.maxWidth - 108)
+                : 1060.0;
+            final clientColumnScale = (clientTableWidth - 16) / 1000;
             return SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
               padding: EdgeInsets.symmetric(
@@ -8108,6 +8339,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
 
                   // 2. White Card Container containing Table
                   Container(
+                    width: double.infinity,
                     decoration: BoxDecoration(
                       color: _cardBg,
                       borderRadius: BorderRadius.circular(18),
@@ -8158,51 +8390,27 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             Row(
                               children: [
                                 // Table search input
-                                Container(
-                                  width: isDesktop ? 220 : 150,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    color: _isDark
-                                        ? const Color(0xFF0F172A)
-                                        : const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: _borderColor),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
+                                SizedBox(
+                                  width: isDesktop ? 320 : 150,
+                                  height: 40,
+                                  child: TextField(
+                                    controller: _clientTableSearchController,
+                                    onChanged: (value) => setState(
+                                      () => _clientSearchQuery = value,
+                                    ),
+                                    decoration: InputDecoration(
+                                      prefixIcon: const Icon(
                                         Icons.search_rounded,
-                                        size: 16,
-                                        color: _textSecondary,
                                       ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: TextField(
-                                          controller:
-                                              _clientTableSearchController,
-                                          onChanged: (val) => setState(
-                                            () => _clientSearchQuery = val,
-                                          ),
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            color: _textPrimary,
-                                          ),
-                                          decoration: InputDecoration(
-                                            isDense: true,
-                                            border: InputBorder.none,
-                                            contentPadding: EdgeInsets.zero,
-                                            hintText: 'Filtrer la liste...',
-                                            hintStyle: TextStyle(
-                                              fontSize: 12,
-                                              color: _textSecondary,
-                                            ),
-                                          ),
-                                        ),
+                                      hintText: 'Rechercher un client...',
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(10),
                                       ),
-                                    ],
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            vertical: 8,
+                                          ),
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -8268,9 +8476,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           physics: const BouncingScrollPhysics(),
                           child: ConstrainedBox(
                             constraints: BoxConstraints(
-                              minWidth: isDesktop
-                                  ? constraints.maxWidth - 44
-                                  : 1060,
+                              minWidth: clientTableWidth,
                             ),
                             child: Column(
                               children: [
@@ -8280,16 +8486,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                     vertical: 10,
                                     horizontal: 8,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: _isDark
-                                        ? const Color(0xFF0F172A)
-                                        : const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
                                   child: Row(
-                                    children: const [
+                                    children: [
                                       SizedBox(
-                                        width: 230,
+                                        width: 230 * clientColumnScale,
                                         child: Text(
                                           'UTILISATEUR',
                                           style: TextStyle(
@@ -8300,7 +8500,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                         ),
                                       ),
                                       SizedBox(
-                                        width: 150,
+                                        width: 150 * clientColumnScale,
                                         child: Text(
                                           'TÉLÉPHONE',
                                           style: TextStyle(
@@ -8311,7 +8511,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                         ),
                                       ),
                                       SizedBox(
-                                        width: 130,
+                                        width: 130 * clientColumnScale,
                                         child: Text(
                                           'RÔLE',
                                           style: TextStyle(
@@ -8322,7 +8522,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                         ),
                                       ),
                                       SizedBox(
-                                        width: 130,
+                                        width: 130 * clientColumnScale,
                                         child: Text(
                                           'STATUT',
                                           style: TextStyle(
@@ -8333,7 +8533,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                         ),
                                       ),
                                       SizedBox(
-                                        width: 140,
+                                        width: 140 * clientColumnScale,
                                         child: Text(
                                           'INSCRIPTION',
                                           style: TextStyle(
@@ -8344,7 +8544,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                         ),
                                       ),
                                       SizedBox(
-                                        width: 220,
+                                        width: 220 * clientColumnScale,
                                         child: Text(
                                           'ACTIONS',
                                           style: TextStyle(
@@ -8410,7 +8610,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                         children: [
                                           // 1. Profil (nom et email)
                                           SizedBox(
-                                            width: 230,
+                                            width: 230 * clientColumnScale,
                                             child: Row(
                                               children: [
                                                 _buildUserInitialAvatar(
@@ -8458,7 +8658,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
 
                                           // 2. Téléphone
                                           SizedBox(
-                                            width: 150,
+                                            width: 150 * clientColumnScale,
                                             child: Text(
                                               phone,
                                               style: TextStyle(
@@ -8470,44 +8670,24 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
 
                                           // 3. Rôle et modification réservée au super admin
                                           SizedBox(
-                                            width: 130,
+                                            width: 130 * clientColumnScale,
                                             child: Row(
                                               children: [
-                                                const Text(
+                                                Text(
                                                   'Client',
                                                   style: TextStyle(
                                                     fontSize: 12.5,
                                                     fontWeight: FontWeight.bold,
-                                                    color: Color(0xFF0F172A),
+                                                    color: _textPrimary,
                                                   ),
                                                 ),
-                                                if (isSuperAdmin) ...[
-                                                  const SizedBox(width: 6),
-                                                  InkWell(
-                                                    onTap: () =>
-                                                        _showEditClientDialog(
-                                                          client,
-                                                        ),
-                                                    child: const Text(
-                                                      'Modifier',
-                                                      style: TextStyle(
-                                                        fontSize: 10,
-                                                        color: Color(
-                                                          0xFF0D544E,
-                                                        ),
-                                                        fontWeight:
-                                                            FontWeight.w700,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
                                               ],
                                             ),
                                           ),
 
                                           // 5. Statut
                                           SizedBox(
-                                            width: 130,
+                                            width: 130 * clientColumnScale,
                                             child: _buildClientStatusBadge(
                                               statusStr,
                                               isActive,
@@ -8516,7 +8696,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
 
                                           // 5. Date d'inscription
                                           SizedBox(
-                                            width: 140,
+                                            width: 140 * clientColumnScale,
                                             child: Text(
                                               dateStr,
                                               style: TextStyle(
@@ -8528,66 +8708,63 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
 
                                           // 6. Actions selon le rôle connecté
                                           SizedBox(
-                                            width: 220,
+                                            width: 220 * clientColumnScale,
                                             child: SizedBox(
                                               height: 36,
                                               child: Row(
                                                 children: [
-                                                  OutlinedButton(
+                                                  IconButton(
+                                                    tooltip:
+                                                        'Consulter le profil',
                                                     onPressed: () =>
                                                         _showUserDetailsDialog(
                                                           client,
                                                         ),
-                                                    style: OutlinedButton.styleFrom(
-                                                      foregroundColor:
-                                                          _textPrimary,
-                                                      side: BorderSide(
-                                                        color: _borderColor,
-                                                      ),
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 12,
-                                                          ),
+                                                    icon: const Icon(
+                                                      Icons.visibility_outlined,
                                                     ),
-                                                    child: const Text(
-                                                      'Consulter',
+                                                    color: const Color(
+                                                      0xFF0D544E,
                                                     ),
                                                   ),
-                                                  const SizedBox(width: 8),
+                                                  if (isSuperAdmin)
+                                                    IconButton(
+                                                      tooltip:
+                                                          'Modifier le rôle',
+                                                      onPressed: () =>
+                                                          _showEditClientDialog(
+                                                            client,
+                                                          ),
+                                                      icon: const Icon(
+                                                        Icons.edit_outlined,
+                                                      ),
+                                                      color: const Color(
+                                                        0xFF3B82F6,
+                                                      ),
+                                                    ),
                                                   if (isActive || isSuperAdmin)
-                                                    OutlinedButton(
+                                                    IconButton(
+                                                      tooltip: isActive
+                                                          ? 'Suspendre le compte'
+                                                          : 'Activer le compte',
                                                       onPressed: () =>
                                                           _setManagedClientStatus(
                                                             client,
                                                             isActive: isActive,
                                                           ),
-                                                      style: OutlinedButton.styleFrom(
-                                                        foregroundColor:
-                                                            isActive
+                                                      icon: Icon(
+                                                        isActive
+                                                            ? Icons
+                                                                  .block_outlined
+                                                            : Icons
+                                                                  .check_circle_outline,
+                                                        color: isActive
                                                             ? const Color(
                                                                 0xFFDC2626,
                                                               )
                                                             : const Color(
                                                                 0xFF0D544E,
                                                               ),
-                                                        side: BorderSide(
-                                                          color: isActive
-                                                              ? const Color(
-                                                                  0xFFFECACA,
-                                                                )
-                                                              : const Color(
-                                                                  0xFFB6DDD6,
-                                                                ),
-                                                        ),
-                                                        padding:
-                                                            const EdgeInsets.symmetric(
-                                                              horizontal: 10,
-                                                            ),
-                                                      ),
-                                                      child: Text(
-                                                        isActive
-                                                            ? 'Désactiver'
-                                                            : 'Activer',
                                                       ),
                                                     ),
                                                   if (!isActive &&
@@ -8701,6 +8878,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isDesktop = constraints.maxWidth >= 1000;
+        final proTableWidth = max(1172.0, constraints.maxWidth - 64);
+        final proColumnScale = (proTableWidth - 32) / 1140;
         return SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
           padding: EdgeInsets.symmetric(
@@ -8757,6 +8936,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               ),
               const SizedBox(height: 20),
               Container(
+                width: double.infinity,
                 decoration: BoxDecoration(
                   color: _cardBg,
                   borderRadius: BorderRadius.circular(18),
@@ -8765,43 +8945,12 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _buildSubTabFilterPill(
-                            index: 0,
-                            label: 'Demandes à valider (${pendingList.length})',
-                            isSelected: _selectedValidationTab == 0,
-                          ),
-                          _buildSubTabFilterPill(
-                            index: 1,
-                            label: 'Approuvés (${validatedList.length})',
-                            isSelected: _selectedValidationTab == 1,
-                          ),
-                          _buildSubTabFilterPill(
-                            index: 2,
-                            label: 'Refusés (${rejectedList.length})',
-                            isSelected: _selectedValidationTab == 2,
-                          ),
-                          _buildSubTabFilterPill(
-                            index: 3,
-                            label: 'Tous (${allList.length})',
-                            isSelected: _selectedValidationTab == 3,
-                          ),
-                        ],
-                      ),
-                    ),
-                    Divider(height: 1, color: _borderColor),
                     Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: isDesktop ? 320 : constraints.maxWidth - 68,
+                      child: LayoutBuilder(
+                        builder: (context, toolbarConstraints) {
+                          final searchField = SizedBox(
+                            width: min(320.0, toolbarConstraints.maxWidth),
                             height: 40,
                             child: TextField(
                               controller: _proTableSearchController,
@@ -8820,8 +8969,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                 ),
                               ),
                             ),
-                          ),
-                          DropdownButtonHideUnderline(
+                          );
+                          final serviceFilter = DropdownButtonHideUnderline(
                             child: DropdownButton<String>(
                               value: selectedServiceFilter,
                               items: [
@@ -8844,8 +8993,41 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                 });
                               },
                             ),
-                          ),
-                          DropdownButtonHideUnderline(
+                          );
+                          final requestStatusFilter = _filterDropdown(
+                            switch (_selectedValidationTab) {
+                              0 => 'Demandes à valider',
+                              1 => 'Approuvés',
+                              2 => 'Refusés',
+                              _ => 'Toutes les demandes',
+                            },
+                            [
+                              'Demandes à valider',
+                              'Approuvés',
+                              'Refusés',
+                              'Toutes les demandes',
+                            ],
+                            (value) {
+                              if (value == null) return;
+                              final tab = switch (value) {
+                                'Demandes à valider' => 0,
+                                'Approuvés' => 1,
+                                'Refusés' => 2,
+                                _ => 3,
+                              };
+                              setState(() {
+                                _selectedValidationTab = tab;
+                                _proCurrentPage = 1;
+                              });
+                            },
+                            labels: {
+                              'Demandes à valider': 'À valider (${pendingList.length})',
+                              'Approuvés': 'Approuvés (${validatedList.length})',
+                              'Refusés': 'Refusés (${rejectedList.length})',
+                              'Toutes les demandes': 'Toutes (${allList.length})',
+                            },
+                          );
+                          final dateFilter = DropdownButtonHideUnderline(
                             child: DropdownButton<bool>(
                               value: _proNewestFirst,
                               items: const [
@@ -8866,35 +9048,79 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                 });
                               },
                             ),
-                          ),
-                        ],
+                          );
+
+                          if (isDesktop) {
+                            return Row(
+                              children: [
+                                searchField,
+                                const Spacer(),
+                                requestStatusFilter,
+                                const SizedBox(width: 12),
+                                serviceFilter,
+                                const SizedBox(width: 16),
+                                dateFilter,
+                              ],
+                            );
+                          }
+                          return Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 10,
+                            runSpacing: 10,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              searchField,
+                              requestStatusFilter,
+                              serviceFilter,
+                              dateFilter,
+                            ],
+                          );
+                        },
                       ),
                     ),
                     Divider(height: 1, color: _borderColor),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minWidth: max(constraints.maxWidth - 36, 1140),
-                        ),
+                        constraints: BoxConstraints(minWidth: proTableWidth),
                         child: Column(
                           children: [
                             Container(
-                              color: _isDark
-                                  ? const Color(0xFF0F172A)
-                                  : const Color(0xFFF8FAFC),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 16,
                                 vertical: 12,
                               ),
-                              child: const Row(
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(color: _borderColor),
+                                ),
+                              ),
+                              child: Row(
                                 children: [
-                                  _ProTableHeader('PROFESSIONNEL', 230),
-                                  _ProTableHeader('MÉTIER', 150),
-                                  _ProTableHeader('COORDONNÉES', 210),
-                                  _ProTableHeader('DATE DE DEMANDE', 150),
-                                  _ProTableHeader('STATUT', 140),
-                                  _ProTableHeader('DÉCISION', 260),
+                                  _ProTableHeader(
+                                    'PROFESSIONNEL',
+                                    230 * proColumnScale,
+                                  ),
+                                  _ProTableHeader(
+                                    'MÉTIER',
+                                    150 * proColumnScale,
+                                  ),
+                                  _ProTableHeader(
+                                    'COORDONNÉES',
+                                    210 * proColumnScale,
+                                  ),
+                                  _ProTableHeader(
+                                    'DATE DE DEMANDE',
+                                    150 * proColumnScale,
+                                  ),
+                                  _ProTableHeader(
+                                    'STATUT',
+                                    140 * proColumnScale,
+                                  ),
+                                  _ProTableHeader(
+                                    'DÉCISION',
+                                    260 * proColumnScale,
+                                  ),
                                 ],
                               ),
                             ),
@@ -8924,7 +9150,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                   child: Row(
                                     children: [
                                       SizedBox(
-                                        width: 230,
+                                        width: 230 * proColumnScale,
                                         child: Row(
                                           children: [
                                             _buildUserInitialAvatar(
@@ -8956,8 +9182,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                                     overflow:
                                                         TextOverflow.ellipsis,
                                                     style: TextStyle(
-                                                      color: _textSecondary,
-                                                      fontSize: 11,
+                                                      color: _textPrimary,
+                                                      fontSize: 12,
                                                     ),
                                                   ),
                                                 ],
@@ -8967,7 +9193,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                         ),
                                       ),
                                       SizedBox(
-                                        width: 150,
+                                        width: 150 * proColumnScale,
                                         child: Text(
                                           app.serviceType,
                                           style: TextStyle(
@@ -8978,7 +9204,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                         ),
                                       ),
                                       SizedBox(
-                                        width: 210,
+                                        width: 210 * proColumnScale,
                                         child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
@@ -8997,68 +9223,87 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                color: _textSecondary,
-                                                fontSize: 11,
+                                                color: _textPrimary,
+                                                fontSize: 12,
                                               ),
                                             ),
                                           ],
                                         ),
                                       ),
                                       SizedBox(
-                                        width: 150,
+                                        width: 150 * proColumnScale,
                                         child: Text(
                                           _formatProApplicationDate(
                                             app.createdAt,
                                           ),
                                           style: TextStyle(
-                                            color: _textSecondary,
+                                            color: _textPrimary,
                                             fontSize: 12,
                                           ),
                                         ),
                                       ),
                                       SizedBox(
-                                        width: 140,
+                                        width: 140 * proColumnScale,
                                         child: _buildProStatusPill(app.status),
                                       ),
                                       SizedBox(
-                                        width: 260,
-                                        child: Wrap(
-                                          spacing: 6,
-                                          runSpacing: 6,
-                                          children: [
-                                            OutlinedButton(
-                                              onPressed: () =>
-                                                  _showExamineProApplicationSheet(
-                                                    app,
-                                                  ),
-                                              child: const Text('Examiner'),
+                                        width: 260 * proColumnScale,
+                                        child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: PopupMenuButton<String>(
+                                            tooltip: 'Actions',
+                                            icon: const Icon(
+                                              Icons.more_horiz_rounded,
+                                              color: Color(0xFF475569),
                                             ),
-                                            if (isPending) ...[
-                                              FilledButton(
-                                                onPressed: () =>
-                                                    _showApproveProDialog(app),
-                                                style: FilledButton.styleFrom(
-                                                  backgroundColor: const Color(
-                                                    0xFF0D544E,
+                                            onSelected: (action) {
+                                              if (action == 'examine')
+                                                _showExamineProApplicationSheet(
+                                                  app,
+                                                );
+                                              if (action == 'approve')
+                                                _showApproveProDialog(app);
+                                              if (action == 'reject')
+                                                _showRejectProDialog(app);
+                                            },
+                                            itemBuilder: (_) => [
+                                              const PopupMenuItem(
+                                                value: 'examine',
+                                                child: ListTile(
+                                                  leading: Icon(
+                                                    Icons.visibility_outlined,
+                                                  ),
+                                                  title: Text('Examiner'),
+                                                  dense: true,
+                                                ),
+                                              ),
+                                              if (isPending) ...[
+                                                const PopupMenuItem(
+                                                  value: 'approve',
+                                                  child: ListTile(
+                                                    leading: Icon(
+                                                      Icons
+                                                          .check_circle_outline,
+                                                      color: Color(0xFF0D544E),
+                                                    ),
+                                                    title: Text('Approuver'),
+                                                    dense: true,
                                                   ),
                                                 ),
-                                                child: const Text('Approuver'),
-                                              ),
-                                              OutlinedButton(
-                                                onPressed: () =>
-                                                    _showRejectProDialog(app),
-                                                style: OutlinedButton.styleFrom(
-                                                  foregroundColor: const Color(
-                                                    0xFFDC2626,
-                                                  ),
-                                                  side: const BorderSide(
-                                                    color: Color(0xFFFECACA),
+                                                const PopupMenuItem(
+                                                  value: 'reject',
+                                                  child: ListTile(
+                                                    leading: Icon(
+                                                      Icons.cancel_outlined,
+                                                      color: Color(0xFFDC2626),
+                                                    ),
+                                                    title: Text('Refuser'),
+                                                    dense: true,
                                                   ),
                                                 ),
-                                                child: const Text('Refuser'),
-                                              ),
+                                              ],
                                             ],
-                                          ],
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -9510,104 +9755,44 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
   }
 
   Widget _buildClientStatusBadge(String statusStr, bool isActive) {
-    Color bg = const Color(0xFFECFDF5);
-    Color dot = const Color(0xFF10B981);
     Color text = const Color(0xFF10B981);
     String label = 'Actif';
 
     if (statusStr.toLowerCase().contains('cours')) {
-      bg = const Color(0xFFFEF3C7);
-      dot = const Color(0xFFD97706);
       text = const Color(0xFFD97706);
       label = 'En cours';
     } else if (statusStr.toLowerCase().contains('traiter')) {
-      bg = const Color(0xFFFFF1F2);
-      dot = const Color(0xFFE11D48);
       text = const Color(0xFFE11D48);
       label = 'À traiter';
     } else if (!isActive || statusStr.toLowerCase().contains('suspend')) {
-      bg = const Color(0xFFFEF2F2);
-      dot = const Color(0xFFEF4444);
       text = const Color(0xFFEF4444);
       label = 'Suspendu';
     } else if (statusStr.toLowerCase().contains('valid')) {
-      bg = const Color(0xFFECFDF5);
-      dot = const Color(0xFF10B981);
       text = const Color(0xFF10B981);
       label = 'Validé';
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 5,
-            height: 5,
-            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              color: text,
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
+    return Text(
+      label,
+      style: TextStyle(color: text, fontSize: 12, fontWeight: FontWeight.w700),
     );
   }
 
   Widget _buildProStatusPill(String status) {
-    Color bg = const Color(0xFFFEF3C7);
-    Color dot = const Color(0xFFD97706);
-    Color text = const Color(0xFFD97706);
-    String label = 'En attente';
-
-    if (status == 'valide') {
-      bg = const Color(0xFFECFDF5);
-      dot = const Color(0xFF10B981);
-      text = const Color(0xFF10B981);
-      label = 'Validé';
-    } else if (status == 'refuse') {
-      bg = const Color(0xFFFEF2F2);
-      dot = const Color(0xFFEF4444);
-      text = const Color(0xFFEF4444);
-      label = 'Refusé';
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 5,
-            height: 5,
-            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              color: text,
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
+    final normalized = status.toLowerCase();
+    final label = normalized == 'valide'
+        ? 'Validé'
+        : normalized == 'refuse'
+        ? 'Refusé'
+        : 'En attente';
+    final color = normalized == 'valide'
+        ? const Color(0xFF10B981)
+        : normalized == 'refuse'
+        ? const Color(0xFFEF4444)
+        : const Color(0xFFD97706);
+    return Text(
+      label,
+      style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
     );
   }
 
@@ -9647,7 +9832,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 32,
+        width: label.contains('/') ? 44 : 32,
         height: 32,
         decoration: BoxDecoration(
           color: isSelected
@@ -9666,6 +9851,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
             color: isSelected ? Colors.white : _textPrimary,
           ),
+          maxLines: 1,
+          softWrap: false,
         ),
       ),
     );
@@ -9680,6 +9867,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               .contains(_categorySearch.toLowerCase()),
         )
         .toList();
+    const pageSize = 6;
+    final pageCount = max(1, (categories.length + pageSize - 1) ~/ pageSize);
+    final currentPage = _categoryCurrentPage.clamp(1, pageCount).toInt();
+    final startIndex = (currentPage - 1) * pageSize;
+    final pageCategories = categories.skip(startIndex).take(pageSize).toList();
+    final firstResult = categories.isEmpty ? 0 : startIndex + 1;
+    final lastResult = startIndex + pageCategories.length;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
       child: Column(
@@ -9692,6 +9886,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             onExport: _exportCategories,
           ),
           Container(
+            width: double.infinity,
             decoration: BoxDecoration(
               color: _cardBg,
               border: Border.all(color: _borderColor),
@@ -9701,31 +9896,62 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      SizedBox(
-                        width: 340,
+                  child: LayoutBuilder(
+                    builder: (context, toolbarConstraints) {
+                      final searchField = SizedBox(
+                        height: 40,
                         child: TextField(
-                          decoration: const InputDecoration(
-                            prefixIcon: Icon(Icons.search_rounded),
+                          decoration: InputDecoration(
+                            prefixIcon: const Icon(Icons.search_rounded),
                             hintText: 'Rechercher dans cette liste...',
-                            border: OutlineInputBorder(),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              vertical: 8,
+                            ),
                           ),
-                          onChanged: (value) =>
-                              setState(() => _categorySearch = value),
+                          onChanged: (value) => setState(() {
+                            _categorySearch = value;
+                            _categoryCurrentPage = 1;
+                          }),
                         ),
-                      ),
-                      FilledButton.icon(
-                        onPressed: _showAddCategoryDialog,
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Ajouter une catégorie'),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF0D544E),
+                      );
+                      final addButton = SizedBox(
+                        height: 40,
+                        child: FilledButton.icon(
+                          onPressed: _showAddCategoryDialog,
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: const Text('Ajouter une catégorie'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF0D544E),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      );
+                      if (toolbarConstraints.maxWidth < 620) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            searchField,
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: addButton,
+                            ),
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          SizedBox(width: 320, child: searchField),
+                          const Spacer(),
+                          addButton,
+                        ],
+                      );
+                    },
                   ),
                 ),
                 if (categories.isEmpty)
@@ -9739,112 +9965,173 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     ),
                   )
                 else
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: DataTable(
-                      columns: const [
-                        DataColumn(label: Text('CATÉGORIE')),
-                        DataColumn(label: Text('PROFESSIONNELS')),
-                        DataColumn(label: Text('STATUT')),
-                        DataColumn(label: Text('ACTIONS')),
-                      ],
-                      rows: categories.map((cat) {
-                        final name = (cat['name'] ?? 'Catégorie').toString();
-                        final active = cat['isActive'] == true;
-                        final pros = _categoryProfessionalCount(name);
-                        final deletable = pros == 0;
-                        return DataRow(
-                          cells: [
-                            DataCell(
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 38,
-                                    height: 38,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          (cat['bgColor'] as Color? ??
-                                          const Color(0xFFE7F4F2)),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      _getInitials(name),
-                                      style: TextStyle(
-                                        color:
-                                            cat['iconColor'] as Color? ??
-                                            const Color(0xFF0D756F),
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
+                  LayoutBuilder(
+                    builder: (context, tableConstraints) {
+                      final tableWidth = max(tableConstraints.maxWidth, 760.0);
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minWidth: tableWidth),
+                          child: SizedBox(
+                            width: tableWidth,
+                            child: DataTable(
+                              columns: const [
+                                DataColumn(label: Text('CATÉGORIE')),
+                                DataColumn(label: Text('PROFESSIONNELS')),
+                                DataColumn(label: Text('STATUT')),
+                                DataColumn(label: Text('ACTIONS')),
+                              ],
+                              rows: pageCategories.map((cat) {
+                                final name = (cat['name'] ?? 'Catégorie')
+                                    .toString();
+                                final active = cat['isActive'] == true;
+                                final pros = _categoryProfessionalCount(name);
+                                final deletable = pros == 0;
+                                return DataRow(
+                                  cells: [
+                                    DataCell(
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 38,
+                                            height: 38,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  (cat['bgColor'] as Color? ??
+                                                  const Color(0xFFE7F4F2)),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Icon(
+                                              cat['icon'] is IconData
+                                                  ? cat['icon'] as IconData
+                                                  : _categoryIconForName(name),
+                                              color:
+                                                  cat['iconColor'] as Color? ??
+                                                  const Color(0xFF0D756F),
+                                              size: 20,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Text(
+                                            name,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    name,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            DataCell(
-                              Text(
-                                '$pros ${pros == 1 ? 'professionnel' : 'professionnels'}',
-                              ),
-                            ),
-                            DataCell(_categoryStatusChip(active)),
-                            DataCell(
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  OutlinedButton(
-                                    onPressed: () =>
-                                        _showEditCategoryDialog(cat),
-                                    child: const Text('Modifier'),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  OutlinedButton(
-                                    onPressed: () =>
-                                        _toggleAdminCategory(cat, !active),
-                                    child: Text(
-                                      active ? 'Désactiver' : 'Activer',
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  OutlinedButton(
-                                    onPressed: deletable
-                                        ? () => _confirmDeleteCategory(cat)
-                                        : null,
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: const Color(0xFFCC3344),
-                                      side: const BorderSide(
-                                        color: Color(0xFFF3B9C0),
+                                    DataCell(
+                                      Text(
+                                        '$pros ${pros == 1 ? 'professionnel' : 'professionnels'}',
                                       ),
                                     ),
-                                    child: const Text('Supprimer'),
-                                  ),
-                                ],
-                              ),
+                                    DataCell(_categoryStatusChip(active)),
+                                    DataCell(
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            tooltip: 'Modifier la catégorie',
+                                            onPressed: () =>
+                                                _showEditCategoryDialog(cat),
+                                            icon: const Icon(
+                                              Icons.edit_outlined,
+                                            ),
+                                            color: const Color(0xFF3B82F6),
+                                          ),
+                                          IconButton(
+                                            tooltip: active
+                                                ? 'Désactiver'
+                                                : 'Activer',
+                                            onPressed: () =>
+                                                _toggleAdminCategory(
+                                                  cat,
+                                                  !active,
+                                                ),
+                                            icon: Icon(
+                                              active
+                                                  ? Icons
+                                                        .visibility_off_outlined
+                                                  : Icons.check_circle_outline,
+                                            ),
+                                            color: active
+                                                ? const Color(0xFF64748B)
+                                                : const Color(0xFF0D544E),
+                                          ),
+                                          IconButton(
+                                            tooltip: deletable ? 'Supprimer' : 'Suppression impossible : catégorie utilisée',
+                                            onPressed: deletable
+                                                ? () => _confirmDeleteCategory(
+                                                    cat,
+                                                  )
+                                                : null,
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                            ),
+                                            color: const Color(0xFFDC2626),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              }).toList(),
                             ),
-                          ],
-                        );
-                      }).toList(),
-                    ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
+                    horizontal: 16,
                     vertical: 12,
                   ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '${categories.length} résultat${categories.length > 1 ? 's' : ''}',
-                      style: TextStyle(color: _textSecondary, fontSize: 11),
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        categories.isEmpty
+                            ? '0 catégorie'
+                            : '$firstResult–$lastResult sur ${categories.length} catégorie${categories.length > 1 ? 's' : ''}',
+                        style: TextStyle(color: _textSecondary, fontSize: 12),
+                      ),
+                      Row(
+                        children: [
+                          _buildPaginationButton(
+                            '‹',
+                            currentPage == 1,
+                            currentPage > 1
+                                ? () => setState(
+                                    () =>
+                                        _categoryCurrentPage = currentPage - 1,
+                                  )
+                                : () {},
+                          ),
+                          const SizedBox(width: 6),
+                          _buildPaginationButton(
+                            '$currentPage/$pageCount',
+                            true,
+                            () {},
+                          ),
+                          const SizedBox(width: 6),
+                          _buildPaginationButton(
+                            '›',
+                            currentPage == pageCount,
+                            currentPage < pageCount
+                                ? () => setState(
+                                    () =>
+                                        _categoryCurrentPage = currentPage + 1,
+                                  )
+                                : () {},
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -9853,6 +10140,28 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         ],
       ),
     );
+  }
+
+  IconData _categoryIconForName(String name) {
+    final normalized = name.toLowerCase();
+    if (normalized.contains('plomb')) return Icons.build_rounded;
+    if (normalized.contains('électric') || normalized.contains('electric')) {
+      return Icons.bolt_rounded;
+    }
+    if (normalized.contains('ménage') ||
+        normalized.contains('menage') ||
+        normalized.contains('nettoy')) {
+      return Icons.cleaning_services_rounded;
+    }
+    if (normalized.contains('climat') || normalized.contains('chauffage')) {
+      return Icons.ac_unit_rounded;
+    }
+    if (normalized.contains('peinture')) return Icons.format_paint_rounded;
+    if (normalized.contains('jardin')) return Icons.yard_rounded;
+    if (normalized.contains('serrur') || normalized.contains('clé')) {
+      return Icons.key_rounded;
+    }
+    return Icons.handyman_rounded;
   }
 
   bool _categoryNameExists(String name, {String? exceptId}) {
@@ -10059,6 +10368,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             ),
           ),
           Container(
+            width: double.infinity,
             margin: const EdgeInsets.symmetric(horizontal: 28),
             decoration: BoxDecoration(
               color: _cardBg,
@@ -10067,17 +10377,18 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             ),
             child: Column(
               children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: List.generate(tabs.length, (index) {
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    Widget tabButton(int index, {required bool fill}) {
                       final active = _settingsTabIndex == index;
-                      return InkWell(
+                      final button = InkWell(
                         onTap: () => setState(() => _settingsTabIndex = index),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 15,
+                          height: 58,
+                          width: fill ? double.infinity : null,
+                          alignment: Alignment.center,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: fill ? 10 : 20,
                           ),
                           decoration: BoxDecoration(
                             border: Border(
@@ -10085,7 +10396,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                 color: active
                                     ? const Color(0xFF0D756F)
                                     : Colors.transparent,
-                                width: 2,
+                                width: 3,
                               ),
                             ),
                           ),
@@ -10094,19 +10405,21 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             children: [
                               Icon(
                                 tabs[index].$2,
-                                size: 16,
+                                size: 17,
                                 color: active
                                     ? const Color(0xFF0D756F)
                                     : _textSecondary,
                               ),
-                              const SizedBox(width: 7),
+                              const SizedBox(width: 9),
                               Text(
                                 tabs[index].$1,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: active
                                       ? const Color(0xFF0D756F)
                                       : _textSecondary,
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: active
                                       ? FontWeight.w700
                                       : FontWeight.w500,
@@ -10116,8 +10429,27 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           ),
                         ),
                       );
-                    }),
-                  ),
+                      return fill ? Expanded(child: button) : button;
+                    }
+
+                    if (constraints.maxWidth >= 780) {
+                      return Row(
+                        children: [
+                          for (var index = 0; index < tabs.length; index++)
+                            tabButton(index, fill: true),
+                        ],
+                      );
+                    }
+                    return SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (var index = 0; index < tabs.length; index++)
+                            tabButton(index, fill: false),
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 Divider(height: 1, color: _borderColor),
                 Padding(
@@ -10346,6 +10678,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             decoration: InputDecoration(
               labelText: 'admin_interface_language'.tr(),
               border: OutlineInputBorder(),
+              focusedBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: Color(0xFF0D756F), width: 2),
+              ),
             ),
             items: const [
               DropdownMenuItem(value: 'fr', child: Text('Français')),
@@ -10365,6 +10700,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             decoration: InputDecoration(
               labelText: 'admin_theme'.tr(),
               border: OutlineInputBorder(),
+              focusedBorder: OutlineInputBorder(
+                borderSide: BorderSide(color: Color(0xFF0D756F), width: 2),
+              ),
             ),
             items: const [
               DropdownMenuItem(value: ThemeMode.light, child: Text('Clair')),
@@ -10539,6 +10877,15 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     (b['fullName'] ?? '').toString(),
                   ),
                 );
+          const pageSize = 5;
+          final pageCount = max(1, (admins.length + pageSize - 1) ~/ pageSize);
+          final currentPage = _adminAccountsCurrentPage
+              .clamp(1, pageCount)
+              .toInt();
+          final startIndex = (currentPage - 1) * pageSize;
+          final pageAdmins = admins.skip(startIndex).take(pageSize).toList();
+          final firstResult = admins.isEmpty ? 0 : startIndex + 1;
+          final lastResult = startIndex + pageAdmins.length;
           if (admins.isEmpty)
             return Padding(
               padding: const EdgeInsets.all(24),
@@ -10550,146 +10897,626 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               ),
             );
           return Column(
-            children: admins.map((user) {
-              final name = (user['fullName'] ?? 'Administrateur').toString();
-              final email = (user['email'] ?? '').toString();
-              final active = user['isActive'] != false;
-              final uid = (user['uid'] ?? user['id'] ?? '').toString();
-              final statusColor = active
-                  ? const Color(0xFF16805D)
-                  : const Color(0xFF64748B);
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  border: Border.all(color: _borderColor),
+            children: [
+              ...pageAdmins.map((user) {
+                final name = (user['fullName'] ?? 'Administrateur').toString();
+                final email = (user['email'] ?? '').toString();
+                final active = user['isActive'] != false;
+                final uid = (user['uid'] ?? user['id'] ?? '').toString();
+                final statusColor = active
+                    ? const Color(0xFF16805D)
+                    : const Color(0xFFDC2626);
+                return InkWell(
+                  onTap: () => _showAdminDetailsDialog(user),
                   borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: const Color(0xFFE8F3F1),
-                      child: Text(
-                        _getInitials(name),
-                        style: const TextStyle(
-                          color: Color(0xFF0D756F),
-                          fontWeight: FontWeight.w700,
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: _borderColor),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: const Color(0xFFE8F3F1),
+                        child: Text(
+                          _getInitials(name),
+                          style: const TextStyle(
+                            color: Color(0xFF0D756F),
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            style: TextStyle(
-                              color: _textPrimary,
-                              fontWeight: FontWeight.w700,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: TextStyle(
+                                color: _textPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                          Text(
-                            email,
-                            style: TextStyle(
-                              color: _textSecondary,
-                              fontSize: 11,
+                            Text(
+                              email,
+                              style: TextStyle(
+                                color: _textSecondary,
+                                fontSize: 11,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: statusColor.withValues(alpha: .1),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
+                      Text(
                         active ? 'Actif' : 'Inactif',
                         style: TextStyle(
                           color: statusColor,
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      Tooltip(
+                        message: active
+                            ? 'Désactiver le compte'
+                            : 'Activer le compte',
+                        child: Transform.scale(
+                          scale: 0.68,
+                          child: Switch.adaptive(
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            value: active,
+                            activeThumbColor: const Color(0xFF10B981),
+                            activeTrackColor: const Color(0xFF0D756F),
+                            inactiveThumbColor: Colors.white,
+                            inactiveTrackColor: const Color(0xFFDC2626),
+                            onChanged: uid.isEmpty ||
+                                    _adminAccessUpdating.contains(uid)
+                                ? null
+                                : (_) => _toggleAdminAccess(
+                                    uid: uid,
+                                    name: name,
+                                    email: email,
+                                    active: active,
+                                  ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        tooltip: 'Supprimer le compte administrateur',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 36,
+                          height: 36,
+                        ),
+                        onPressed: uid.isEmpty ||
+                                _adminAccessUpdating.contains(uid)
+                            ? null
+                            : () => _confirmDeleteAdmin(
+                                uid: uid,
+                                name: name,
+                                email: email,
+                              ),
+                        icon: const Icon(Icons.delete_outline_rounded, size: 19),
+                        color: const Color(0xFFDC2626),
+                      ),
+                    ],
+                  ),
+                  ),
+                );
+              }),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '$firstResult–$lastResult sur ${admins.length} compte${admins.length > 1 ? 's' : ''}',
+                      style: TextStyle(color: _textSecondary, fontSize: 12),
                     ),
-                    const SizedBox(width: 10),
-                    OutlinedButton(
-                      onPressed: uid.isEmpty
-                          ? null
-                          : () => _showAdminAccessDialog(
-                              uid: uid,
-                              name: name,
-                              email: email,
-                              active: active,
-                            ),
-                      child: const Text('Gérer'),
+                    Row(
+                      children: [
+                        _buildPaginationButton(
+                          '‹',
+                          currentPage == 1,
+                          currentPage > 1
+                              ? () => setState(
+                                  () => _adminAccountsCurrentPage =
+                                      currentPage - 1,
+                                )
+                              : () {},
+                        ),
+                        const SizedBox(width: 6),
+                        _buildPaginationButton(
+                          '$currentPage/$pageCount',
+                          true,
+                          () {},
+                        ),
+                        const SizedBox(width: 6),
+                        _buildPaginationButton(
+                          '›',
+                          currentPage == pageCount,
+                          currentPage < pageCount
+                              ? () => setState(
+                                  () => _adminAccountsCurrentPage =
+                                      currentPage + 1,
+                                )
+                              : () {},
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              );
-            }).toList(),
+              ),
+            ],
           );
         },
       ),
     ],
   );
 
-  Future<void> _showAdminAccessDialog({
+  Future<void> _showAdminDetailsDialog(Map<String, dynamic> admin) async {
+    if (!isSuperAdmin) return;
+    final uid = (admin['uid'] ?? admin['id'] ?? '').toString();
+    final nameController = TextEditingController(
+      text: (admin['fullName'] ?? '').toString(),
+    );
+    final phoneController = TextEditingController(
+      text: (admin['phone'] ?? '').toString(),
+    );
+    final emailController = TextEditingController(
+      text: (admin['email'] ?? '').toString(),
+    );
+    final formKey = GlobalKey<FormState>();
+    var editing = false;
+    var saving = false;
+    var historyPage = 0;
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final rawCreatedAt = admin['createdAt'];
+          final createdAt = rawCreatedAt is Timestamp
+              ? DateFormat('dd/MM/yyyy', 'fr').format(rawCreatedAt.toDate())
+              : 'Non renseignée';
+          final Stream<QuerySnapshot<Map<String, dynamic>>>? historyStream =
+              firebase_core.Firebase.apps.isEmpty
+              ? null
+              : FirebaseFirestore.instance
+                    .collection('security_logs')
+                    .orderBy('timestamp', descending: true)
+                    .limit(300)
+                    .snapshots();
+          return AlertDialog(
+            title: Row(
+              children: [
+                const Icon(
+                  Icons.admin_panel_settings_outlined,
+                  color: Color(0xFF0D756F),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text((admin['fullName'] ?? 'Administrateur').toString()),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 540,
+              child: SingleChildScrollView(
+                child: Form(
+                  key: formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        editing ? 'Modifier les informations' : 'Informations du compte',
+                        style: TextStyle(
+                          color: _textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: nameController,
+                        readOnly: !editing,
+                        decoration: const InputDecoration(
+                          labelText: 'Nom complet',
+                          prefixIcon: Icon(Icons.person_outline_rounded),
+                        ),
+                        validator: (value) => value == null || value.trim().isEmpty
+                            ? 'Le nom est obligatoire.'
+                            : null,
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: phoneController,
+                        readOnly: !editing,
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(
+                          labelText: 'Téléphone',
+                          prefixIcon: Icon(Icons.phone_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: emailController,
+                        readOnly: !editing,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Adresse e-mail',
+                          prefixIcon: Icon(Icons.alternate_email_rounded),
+                        ),
+                        validator: (value) => value == null ||
+                                !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                    .hasMatch(value.trim())
+                            ? 'Adresse e-mail invalide.'
+                            : null,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Créé le : $createdAt',
+                        style: TextStyle(color: _textSecondary, fontSize: 12),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Icon(Icons.history_rounded, size: 18, color: _textSecondary),
+                          const SizedBox(width: 7),
+                          Text(
+                            'Historique des actions',
+                            style: TextStyle(color: _textPrimary, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 220,
+                        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                          stream: historyStream,
+                          builder: (context, snapshot) {
+                            if (historyStream == null) {
+                              return Center(
+                                child: Text(
+                                  'Historique non disponible en mode démo.',
+                                  style: TextStyle(
+                                    color: _textSecondary,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              );
+                            }
+                            if (snapshot.hasError) {
+                              return Center(
+                                child: Text(
+                                  'Historique indisponible : ${snapshot.error}',
+                                  style: TextStyle(color: _textSecondary, fontSize: 12),
+                                ),
+                              );
+                            }
+                            if (!snapshot.hasData) {
+                              return const Center(child: CircularProgressIndicator());
+                            }
+                            final email = (admin['email'] ?? '').toString().toLowerCase();
+                            final events = snapshot.data!.docs.where((doc) {
+                              final event = doc.data();
+                              final actor = (event['actorEmail'] ?? '').toString().toLowerCase();
+                              final target = (event['target'] ?? '').toString().toLowerCase();
+                              return actor == email ||
+                                  target == email ||
+                                  target == uid.toLowerCase() ||
+                                  event['targetUid'] == uid;
+                            }).toList();
+                            if (events.isEmpty) {
+                              return Center(
+                                child: Text(
+                                  'Aucune action enregistrée pour ce compte.',
+                                  style: TextStyle(color: _textSecondary, fontSize: 12),
+                                ),
+                              );
+                            }
+                            const pageSize = 3;
+                            final pageCount = max(
+                              1,
+                              (events.length + pageSize - 1) ~/ pageSize,
+                            );
+                            final currentPage = historyPage
+                                .clamp(0, pageCount - 1)
+                                .toInt();
+                            final startIndex = currentPage * pageSize;
+                            final pageEvents = events
+                                .skip(startIndex)
+                                .take(pageSize)
+                                .toList();
+                            return Column(
+                              children: [
+                                Expanded(
+                                  child: ListView.separated(
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    itemCount: pageEvents.length,
+                                    separatorBuilder: (_, __) => Divider(height: 1, color: _borderColor),
+                                    itemBuilder: (context, index) {
+                                final event = pageEvents[index].data();
+                                final timestamp = event['timestamp'];
+                                final date = timestamp is Timestamp
+                                    ? DateFormat('dd/MM/yyyy HH:mm', 'fr').format(timestamp.toDate())
+                                    : 'Date inconnue';
+                                return ListTile(
+                                  dense: true,
+                                  minVerticalPadding: 4,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: Icon(
+                                    event['severity'] == 'critical'
+                                        ? Icons.warning_amber_rounded
+                                        : Icons.history_rounded,
+                                    color: event['severity'] == 'critical'
+                                        ? const Color(0xFFDC2626)
+                                        : const Color(0xFF0D756F),
+                                    size: 19,
+                                  ),
+                                  title: Text(
+                                    (event['action'] ?? 'Action').toString(),
+                                    style: TextStyle(color: _textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
+                                  ),
+                                  subtitle: Text(
+                                    '$date · ${(event['actorEmail'] ?? 'Utilisateur').toString()}\n${(event['details'] ?? '').toString()}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: _textSecondary, fontSize: 11),
+                                  ),
+                                );
+                                    },
+                                  ),
+                                ),
+                                if (pageCount > 1)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        _buildPaginationButton(
+                                          '‹',
+                                          currentPage > 0,
+                                          () {
+                                            if (currentPage > 0) {
+                                              setDialogState(() => historyPage--);
+                                            }
+                                          },
+                                        ),
+                                        const SizedBox(width: 6),
+                                        _buildPaginationButton(
+                                          '${currentPage + 1}/$pageCount',
+                                          true,
+                                          () {},
+                                        ),
+                                        const SizedBox(width: 6),
+                                        _buildPaginationButton(
+                                          '›',
+                                          currentPage < pageCount - 1,
+                                          () {
+                                            if (currentPage < pageCount - 1) {
+                                              setDialogState(() => historyPage++);
+                                            }
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(dialogContext, false),
+                child: Text(editing ? 'Annuler' : 'Fermer'),
+              ),
+              if (editing)
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          if (!formKey.currentState!.validate()) return;
+                          setDialogState(() => saving = true);
+                          final saved = await FirebaseService().updateManagedAdminProfile(
+                            uid: uid,
+                            fullName: nameController.text,
+                            phone: phoneController.text,
+                            email: emailController.text,
+                          );
+                          if (!dialogContext.mounted) return;
+                          if (saved) {
+                            Navigator.pop(dialogContext, true);
+                          } else {
+                            setDialogState(() => saving = false);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Impossible d’enregistrer les modifications. Vérifie que la fonction Firebase updateManagedAdminProfile est déployée.')),
+                            );
+                          }
+                        },
+                  child: saving
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Text('Enregistrer'),
+                )
+              else
+                OutlinedButton.icon(
+                  onPressed: () => setDialogState(() => editing = true),
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  label: const Text('Modifier'),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+    nameController.dispose();
+    phoneController.dispose();
+    emailController.dispose();
+    if (updated == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Informations de l’administrateur mises à jour.')),
+      );
+    }
+  }
+
+  Future<void> _toggleAdminAccess({
     required String uid,
     required String name,
     required String email,
     required bool active,
   }) async {
-    if (!isSuperAdmin) return;
-    var nextActive = active;
-    final save = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(name),
-          content: SwitchListTile(
-            value: nextActive,
-            title: Text('admin_account_active'.tr()),
-            onChanged: (value) => setDialogState(() => nextActive = value),
+    if (!isSuperAdmin || _adminAccessUpdating.contains(uid)) return;
+    setState(() => _adminAccessUpdating.add(uid));
+    try {
+      final updated = await FirebaseService().toggleUserStatus(
+        uid,
+        email,
+        active,
+        _currentAdminEmail,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              updated
+                  ? 'Compte de $name ${active ? 'désactivé' : 'activé'}.'
+                  : 'Impossible de modifier ce compte.',
+            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler'),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _adminAccessUpdating.remove(uid));
+    }
+  }
+
+  Future<void> _confirmDeleteAdmin({
+    required String uid,
+    required String name,
+    required String email,
+  }) async {
+    if (!isSuperAdmin || _adminAccessUpdating.contains(uid)) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: _cardBg,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: _borderColor),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 370),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDC2626).withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Color(0xFFDC2626),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Supprimer cet administrateur ?',
+                        style: TextStyle(
+                          color: _textPrimary,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Le compte de $name sera supprimé définitivement.',
+                  style: TextStyle(color: _textSecondary, fontSize: 13),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: _textSecondary, fontSize: 12),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('Annuler'),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFB42335),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                      label: const Text('Supprimer'),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Enregistrer'),
-            ),
-          ],
+          ),
         ),
       ),
     );
-    if (save != true || nextActive == active) return;
-    final updated = await FirebaseService().toggleUserStatus(
-      uid,
-      email,
-      active,
-      _currentAdminEmail,
-    );
-    if (mounted)
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            updated
-                ? 'Statut du compte mis à jour.'
-                : 'Impossible de modifier ce compte.',
-          ),
-        ),
+    if (confirmed != true || !mounted) return;
+    setState(() => _adminAccessUpdating.add(uid));
+    try {
+      final result = await FirebaseService().deleteManagedAdmin(
+        uid: uid,
+        email: email,
       );
+      final deleted = result['success'] == true;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              deleted
+                  ? 'Le compte administrateur de $name a été supprimé.'
+                  : (result['message'] as String?) ??
+                        'Impossible de supprimer ce compte.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _adminAccessUpdating.remove(uid));
+    }
   }
 
   Widget _buildSettingsGlobal() => StreamBuilder<Map<String, dynamic>>(
@@ -11472,7 +12299,12 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             (_reportSearch.isEmpty ||
                 search.contains(_reportSearch.toLowerCase()));
       }).toList();
+      const reportPageSize = 8;
+      final reportPageCount = max(1, (reports.length / reportPageSize).ceil());
+      final reportPage = _reportCurrentPage.clamp(1, reportPageCount).toInt();
+      final visibleReports = reports.skip((reportPage - 1) * reportPageSize).take(reportPageSize).toList();
       return Container(
+        width: double.infinity,
         decoration: BoxDecoration(
           color: _cardBg,
           border: Border.all(color: _borderColor),
@@ -11482,27 +12314,34 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.all(14),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  SizedBox(
-                    width: 340,
-                    child: TextField(
+              child: _adminTableToolbar(
+                searchField: TextField(
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.search_rounded),
                         hintText: 'Rechercher dans cette liste...',
                         border: OutlineInputBorder(),
+                        focusedBorder: OutlineInputBorder(
+                          borderSide: BorderSide(
+                            color: Color(0xFF0D756F),
+                            width: 2,
+                          ),
+                        ),
                       ),
-                      onChanged: (v) => setState(() => _reportSearch = v),
+                      onChanged: (v) => setState(() {
+                        _reportSearch = v;
+                        _reportCurrentPage = 1;
+                      }),
                     ),
-                  ),
+                trailing: [
                   _filterDropdown(_reportStatusFilter, const [
                     'Tous les statuts',
                     'À examiner',
                     'En cours',
                     'Résolu',
-                  ], (v) => setState(() => _reportStatusFilter = v!)),
+                  ], (v) => setState(() {
+                    _reportStatusFilter = v!;
+                    _reportCurrentPage = 1;
+                  })),
                 ],
               ),
             ),
@@ -11535,9 +12374,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 ),
               )
             else
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
+              _fullWidthAdminTable(
+                DataTable(
                   columns: const [
                     DataColumn(label: Text('RÉFÉRENCE')),
                     DataColumn(label: Text('MOTIF')),
@@ -11547,7 +12385,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     DataColumn(label: Text('STATUT')),
                     DataColumn(label: Text('ACTIONS')),
                   ],
-                  rows: reports.map((doc) {
+                  rows: visibleReports.map((doc) {
                     final r = doc.data();
                     final status = (r['status'] ?? 'Ouvert').toString();
                     final group = _reportStatusGroup(status);
@@ -11599,9 +12437,11 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              OutlinedButton(
+                              IconButton(
+                                tooltip: 'Examiner le signalement',
                                 onPressed: () => _showReportDetails(doc.id, r),
-                                child: const Text('Examiner'),
+                                icon: const Icon(Icons.visibility_outlined),
+                                color: const Color(0xFF0D544E),
                               ),
                               if (group != 'Résolu') ...[
                                 const SizedBox(width: 6),
@@ -11621,6 +12461,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     );
                   }).toList(),
                 ),
+                minWidth: 1172,
               ),
             if (snapshot.hasData)
               Padding(
@@ -11628,12 +12469,15 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   horizontal: 16,
                   vertical: 12,
                 ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    '${reports.length} résultat${reports.length > 1 ? 's' : ''}',
-                    style: TextStyle(color: _textSecondary, fontSize: 11),
-                  ),
+                child: Row(
+                  children: [
+                    Expanded(child: Text('${reports.length} résultat${reports.length > 1 ? 's' : ''}', style: TextStyle(color: _textSecondary, fontSize: 11))),
+                    _buildPaginationButton('‹', reportPage > 1, () { if (reportPage > 1) setState(() => _reportCurrentPage = reportPage - 1); }),
+                    const SizedBox(width: 6),
+                    _buildPaginationButton('$reportPage/$reportPageCount', true, () {}),
+                    const SizedBox(width: 6),
+                    _buildPaginationButton('›', reportPage < reportPageCount, () { if (reportPage < reportPageCount) setState(() => _reportCurrentPage = reportPage + 1); }),
+                  ],
                 ),
               ),
           ],
@@ -12027,67 +12871,108 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             style: TextStyle(color: _textSecondary),
           ),
         );
-      return ListView.builder(
-        itemCount: logs.length,
-        itemBuilder: (ctx, index) {
-          final log = logs[index];
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: _cardBg,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _borderColor),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const CircleAvatar(
-                  radius: 16,
-                  backgroundColor: Color(0xFFF1F5F9),
-                  child: Icon(
-                    Icons.security_rounded,
-                    size: 16,
-                    color: Color(0xFF0D544E),
+      const pageSize = 8;
+      final pageCount = max(1, (logs.length / pageSize).ceil());
+      final currentPage = _securityLogsPage.clamp(1, pageCount);
+      final pageLogs = logs
+          .skip((currentPage - 1) * pageSize)
+          .take(pageSize)
+          .toList();
+      return Column(
+        children: [
+          Expanded(
+            child: ListView.builder(
+              itemCount: pageLogs.length,
+              itemBuilder: (ctx, index) {
+                final log = pageLogs[index];
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _cardBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _borderColor),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
+                  child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            log['action']?.toString() ?? 'ACTION',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 13,
-                              color: _textPrimary,
-                            ),
-                          ),
-                          Text(
-                            log['actorEmail']?.toString() ?? 'Système',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: _textSecondary,
-                            ),
-                          ),
-                        ],
+                      const CircleAvatar(
+                        radius: 16,
+                        backgroundColor: Color(0xFFF1F5F9),
+                        child: Icon(
+                          Icons.security_rounded,
+                          size: 16,
+                          color: Color(0xFF0D544E),
+                        ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        log['details']?.toString() ?? '',
-                        style: TextStyle(fontSize: 12, color: _textSecondary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  log['action']?.toString() ?? 'ACTION',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    color: _textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  log['actorEmail']?.toString() ?? 'Système',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: _textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              log['details']?.toString() ?? '',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: _textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                _buildPaginationButton(
+                  '‹',
+                  currentPage == 1,
+                  currentPage > 1
+                      ? () => setState(() => _securityLogsPage--)
+                      : () {},
+                ),
+                const SizedBox(width: 6),
+                _buildPaginationButton('$currentPage/$pageCount', true, () {}),
+                const SizedBox(width: 6),
+                _buildPaginationButton(
+                  '›',
+                  currentPage == pageCount,
+                  currentPage < pageCount
+                      ? () => setState(() => _securityLogsPage++)
+                      : () {},
                 ),
               ],
             ),
-          );
-        },
+          ),
+        ],
       );
     },
   );
@@ -12251,7 +13136,7 @@ class _ProTableHeader extends StatelessWidget {
       style: const TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.bold,
-        color: Color(0xFF94A3B8),
+        color: Colors.white,
       ),
     ),
   );

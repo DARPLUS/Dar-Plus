@@ -27,6 +27,25 @@ class EmailService {
       (dotenv.env['EMAILJS_TEMPLATE_ID'] ?? '').trim();
   static String get _publicKey =>
       (dotenv.env['EMAILJS_PUBLIC_KEY'] ?? '').trim();
+  static String get _appUrl {
+    final configured = (dotenv.env['APP_URL'] ?? '').trim();
+    if (configured.isNotEmpty) return configured.replaceFirst(RegExp(r'/+$'), '');
+    final current = Uri.base;
+    if (current.hasAuthority &&
+        current.host.isNotEmpty &&
+        current.host != 'localhost' &&
+        current.host != '127.0.0.1') {
+      return current.origin;
+    }
+    return 'https://darplus-edfbe.web.app';
+  }
+
+  static String _escapeHtml(String value) => value
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&#39;');
 
   static Future<EmailSendResult> sendFirebaseAuthEmail({
     required String type,
@@ -100,9 +119,10 @@ class EmailService {
     }
 
     final htmlBody = _buildAdminWelcomeHtml(
-      adminName: adminName,
-      toEmail: toEmail,
-      generatedPassword: generatedPassword,
+      adminName: _escapeHtml(adminName),
+      toEmail: _escapeHtml(toEmail),
+      generatedPassword: _escapeHtml(generatedPassword),
+      appUrl: _escapeHtml(_appUrl),
     );
 
     try {
@@ -475,6 +495,7 @@ class EmailService {
     required String adminName,
     required String toEmail,
     required String generatedPassword,
+    required String appUrl,
   }) {
     final year = DateTime.now().year;
     return '''<!DOCTYPE html>
@@ -525,6 +546,11 @@ class EmailService {
     </div>
 
     <p style="margin-top: 24px;">Vous pouvez dès à présent vous connecter pour superviser les demandes, valider les prestataires et gérer les utilisateurs.</p>
+
+    <div style="text-align:center; margin:28px 0 12px;">
+      <a href="$appUrl" style="display:inline-block; background:#0D544E; background-image:linear-gradient(135deg,#0D756F,#0D544E); color:#ffffff !important; padding:15px 30px; border-radius:12px; font-weight:700; text-decoration:none; font-size:15px; box-shadow:0 8px 18px rgba(13,84,78,.20);">Ouvrir DAR PLUS et se connecter</a>
+    </div>
+    <p style="text-align:center; color:#64748b; font-size:12px;">Si le bouton ne s’ouvre pas, utilisez ce lien : <a href="$appUrl" style="color:#0D756F;">$appUrl</a></p>
 
     <div class="footer">© $year DAR PLUS. Tous droits réservés.</div>
   </div>

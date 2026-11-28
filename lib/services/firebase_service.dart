@@ -1432,6 +1432,69 @@ class FirebaseService {
     }
   }
 
+  Future<bool> updateManagedAdminProfile({
+    required String uid,
+    required String fullName,
+    required String phone,
+    required String email,
+  }) async {
+    try {
+      if (!_isFirebaseInitialized) return false;
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('updateManagedAdminProfile')
+          .call({
+            'uid': uid,
+            'fullName': fullName.trim(),
+            'phone': phone.trim(),
+            'email': email.trim().toLowerCase(),
+          });
+      return (result.data as Map?)?['success'] == true;
+    } catch (error) {
+      debugPrint('Erreur de modification du compte administrateur: $error');
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>> deleteManagedAdmin({
+    required String uid,
+    required String email,
+  }) async {
+    try {
+      if (!_isFirebaseInitialized) {
+        final deleted = await deleteUser(uid, email);
+        return {
+          'success': deleted,
+          'message': deleted ? 'Compte supprimé.' : 'Suppression impossible en mode démo.',
+        };
+      }
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('deleteManagedAdmin')
+          .call({'uid': uid});
+      final data = result.data;
+      return {
+        'success': data is Map && data['success'] == true,
+        'message': data is Map ? (data['message'] ?? '').toString() : '',
+      };
+    } on FirebaseFunctionsException catch (error) {
+      debugPrint('Erreur de suppression du compte administrateur: $error');
+      final message = switch (error.code) {
+        'not-found' || 'unimplemented' =>
+          'La fonction deleteManagedAdmin n’est pas déployée. Déploie-la avec firebase deploy --only functions:deleteManagedAdmin.',
+        'permission-denied' =>
+          error.message ?? 'Cette suppression est réservée au Super Admin.',
+        'unauthenticated' =>
+          'La session administrateur a expiré. Reconnecte-toi puis réessaie.',
+        'failed-precondition' =>
+          error.message ?? 'Vérifie App Check et les préconditions Firebase.',
+        _ => error.message ?? 'Erreur Firebase (${error.code}).',
+      };
+      return {'success': false, 'message': message, 'code': error.code};
+    } catch (error) {
+      debugPrint('Erreur de suppression du compte administrateur: $error');
+      return {'success': false, 'message': error.toString()};
+    }
+  }
+
   /// Upload profile image to Firebase Storage and return download URL
   Future<String?> uploadProfileImage(File imageFile) async {
     try {
@@ -2297,8 +2360,9 @@ class FirebaseService {
       case 'user-not-found':
         return 'Aucun compte DAR PLUS avec mot de passe n\'est associé à cette adresse. Si vous utilisez Google, appuyez sur « Continuer avec Google ».';
       case 'wrong-password':
-      case 'invalid-credential':
         return 'Mot de passe incorrect.';
+      case 'invalid-credential':
+        return 'Adresse e-mail ou mot de passe incorrect.';
       case 'email-already-in-use':
         return 'Cette adresse e-mail est déjà associée à un compte.';
       case 'invalid-email':

@@ -28,76 +28,93 @@ class PushNotificationService {
     if (_initialized) return;
     _initialized = true;
 
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    try {
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosInit = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
-    );
-    const initSettings = InitializationSettings(
-      android: androidInit,
-      iOS: iosInit,
-    );
-    await _localNotifications.initialize(
-      initSettings,
-      onDidReceiveNotificationResponse: (response) {
-        _handleLocalNotificationTap(response.payload);
-      },
-    );
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const iosInit = DarwinInitializationSettings(
+        requestAlertPermission: true,
+        requestBadgePermission: true,
+        requestSoundPermission: true,
+      );
+      const initSettings = InitializationSettings(
+        android: androidInit,
+        iOS: iosInit,
+      );
+      await _localNotifications.initialize(
+        initSettings,
+        onDidReceiveNotificationResponse: (response) {
+          _handleLocalNotificationTap(response.payload);
+        },
+      );
 
-    const channel = AndroidNotificationChannel(
-      'dar_plus_general',
-      'Notifications DAR PLUS',
-      description: 'Notifications des messages, reservations et appels.',
-      importance: Importance.high,
-    );
-    await _localNotifications
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >()
-        ?.createNotificationChannel(channel);
+      const channel = AndroidNotificationChannel(
+        'dar_plus_general',
+        'Notifications DAR PLUS',
+        description: 'Notifications des messages, reservations et appels.',
+        importance: Importance.high,
+      );
+      await _localNotifications
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.createNotificationChannel(channel);
 
-    await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+      await FirebaseMessaging.instance.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
 
-    Future<void> registerToken() async {
-      final token = await FirebaseMessaging.instance.getToken();
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (token != null && uid != null) {
-        await FirebaseFirestore.instance.collection('users').doc(uid).set({
-          'fcmToken': token,
-        }, SetOptions(merge: true));
+      Future<void> registerToken() async {
+        try {
+          final token = await FirebaseMessaging.instance.getToken();
+          final uid = FirebaseAuth.instance.currentUser?.uid;
+          if (token != null && uid != null) {
+            await FirebaseFirestore.instance.collection('users').doc(uid).set({
+              'fcmToken': token,
+            }, SetOptions(merge: true));
+          }
+        } catch (error) {
+          debugPrint('Unable to register push notification token: $error');
+        }
       }
-    }
 
-    await registerToken();
-    FirebaseAuth.instance.authStateChanges().listen((_) => registerToken());
-    FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
-      if (uid == null) return;
-      await FirebaseFirestore.instance.collection('users').doc(uid).set({
-        'fcmToken': token,
-      }, SetOptions(merge: true));
-    });
+      await registerToken();
+      FirebaseAuth.instance.authStateChanges().listen((_) => registerToken());
+      FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
+        try {
+          final uid = FirebaseAuth.instance.currentUser?.uid;
+          if (uid == null) return;
+          await FirebaseFirestore.instance.collection('users').doc(uid).set({
+            'fcmToken': token,
+          }, SetOptions(merge: true));
+        } catch (error) {
+          debugPrint('Unable to save refreshed push token: $error');
+        }
+      });
 
-    FirebaseMessaging.onMessage.listen((message) {
-      final title = message.notification?.title ?? 'DAR PLUS';
-      final body = message.notification?.body ?? '';
-      unawaited(_showLocal(title, body, message.data));
-    });
+      FirebaseMessaging.onMessage.listen((message) {
+        final title = message.notification?.title ?? 'DAR PLUS';
+        final body = message.notification?.body ?? '';
+        unawaited(_showLocal(title, body, message.data));
+      });
 
-    FirebaseMessaging.onMessageOpenedApp.listen((message) {
-      _scheduleNavigation(message.data);
-    });
+      FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        _scheduleNavigation(message.data);
+      });
 
-    final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
-    if (initialMessage != null) {
-      _scheduleNavigation(initialMessage.data);
+      final initialMessage = await FirebaseMessaging.instance
+          .getInitialMessage();
+      if (initialMessage != null) {
+        _scheduleNavigation(initialMessage.data);
+      }
+    } catch (error, stackTrace) {
+      // Notifications are optional: a missing service worker or offline
+      // Firebase endpoint must not prevent the rest of the app from working.
+      _initialized = false;
+      debugPrint('Unable to initialize push notifications: $error');
+      debugPrintStack(stackTrace: stackTrace);
     }
   }
 

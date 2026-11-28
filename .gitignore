@@ -15,6 +15,7 @@ migrate_working_dir/
 # Environment variables — NE JAMAIS COMMITTER
 .env
 # (garder .env.example en suivi pour les autres développeurs)
+/appcheck.debug.json
 
 # IntelliJ related
 *.iml

@@ -7,6 +7,9 @@ class AppCheckService {
   static const _webSiteKey = String.fromEnvironment(
     'DARPLUS_RECAPTCHA_V3_SITE_KEY',
   );
+  static const _webDebugToken = String.fromEnvironment(
+    'FIREBASE_APPCHECK_DEBUG_TOKEN',
+  );
 
   static bool _isReady = false;
   static String? _error;
@@ -25,7 +28,9 @@ class AppCheckService {
       if (kIsWeb) {
         if (kDebugMode) {
           await FirebaseAppCheck.instance.activate(
-            providerWeb: WebDebugProvider(),
+            providerWeb: WebDebugProvider(
+              debugToken: _webDebugToken.isEmpty ? null : _webDebugToken,
+            ),
           );
         } else {
           if (_webSiteKey.isEmpty) {

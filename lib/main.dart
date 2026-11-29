@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -32,10 +33,9 @@ void main() async {
   // Charger les variables d'environnement depuis .env
   await dotenv.load(fileName: '.env');
 
-  // Initialize Firebase (supports both active Firebase config and local fallback)
+  // Initialize Firebase 
   await FirebaseService().init();
-  await AppCheckService.initialize();
-  await AdsService.initialize();
+  unawaited(AppCheckService.initialize());
 
   // Immersive edge-to-edge transparent system UI overlay
   SystemChrome.setSystemUIOverlayStyle(
@@ -65,6 +65,10 @@ void main() async {
       ),
     ),
   );
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(AdsService.initialize());
+  });
 }
 
 class DarPlusApp extends StatelessWidget {

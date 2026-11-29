@@ -58,7 +58,7 @@ class NotificationService {
     _notificationStreamController.add(notification);
   }
 
-  /// Affiche une bannière de notification cliquable en haut de l'écran
+  /// Affiche une bannière de notification en haut de l'écran
   static void showClickableAdminBanner(
     BuildContext context,
     InAppNotification notification, {

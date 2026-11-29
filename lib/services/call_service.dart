@@ -7,10 +7,10 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'ringtone_service.dart';
 
-/// Etat d'un appel audio.
+/// Etat d'un appel audio
 enum CallStatus { outgoing, incoming, connecting, connected, ended }
 
-/// Appel audio en cours (appelant ou appelé).
+/// Appel audio en cours 
 class CallSession {
   CallSession({
     required this.id,
@@ -42,17 +42,14 @@ class CallSession {
   bool micUnavailable;
 }
 
-/// Service d'appels audio intégrés à l'application (WebRTC).
-///
-/// La signalisation (offre/réponse SDP + candidats ICE) transite par la
-/// collection Firestore `calls`. Aucun serveur supplémentaire n'est requis.
+/// Service d'appels audio intégrés à l'application 
+
 class CallService extends ChangeNotifier {
   CallService._();
 
   static final CallService instance = CallService._();
 
-  /// Serveurs STUN publics + TURN de secours (Open Relay).
-  /// En production, remplacez le TURN par le vôtre.
+  /// Serveurs STUN publics + TURN de secours 
   static const Map<String, dynamic> _iceConfiguration = {
     'iceServers': [
       {'urls': 'stun:stun.l.google.com:19302'},
@@ -702,7 +699,7 @@ class CallService extends ChangeNotifier {
     });
   }
 
-  /// Rattrape un appel entrant arrivé pendant la fermeture de l'appel précédent.
+  /// Rattrape un appel entrant arrivé pendant la fermeture de l'appel précédent
   Future<void> _checkPendingIncoming() async {
     final user = _auth.currentUser;
     if (user == null || _session != null) return;

@@ -284,12 +284,17 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                           children: [
                             const Icon(Icons.map_outlined, size: 18),
                             const SizedBox(width: 6),
-                            Text(
-                              'map_title'.tr(),
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.bold,
-                                color: titleColor,
+                            Expanded(
+                              child: Text(
+                                'map_title'.tr(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.bold,
+                                  color: titleColor,
+                                ),
                               ),
                             ),
                           ],
@@ -303,6 +308,8 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                             final count = snap.data?.length ?? 0;
                             return Text(
                               '$count ${'map_pros_found'.tr()}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12,
                                 color: AppTheme.subtitleColorOf(context),

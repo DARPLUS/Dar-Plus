@@ -179,7 +179,9 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
     Color textSecondary,
     bool isDark,
   ) {
-    final isLocalSimulation = payment.paymentProvider == 'local_simulation';
+    final isLocalSimulation =
+        payment.paymentProvider?.startsWith('local_simulation') ?? false;
+    final isSavedSimulation = payment.paymentProvider == 'local_simulation';
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 30),
       physics: const BouncingScrollPhysics(),
@@ -215,7 +217,9 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
           const SizedBox(height: 8),
           Text(
             isLocalSimulation
-                ? 'payment_local_sim_notice'.tr()
+                ? (isSavedSimulation
+                      ? 'payment_local_sim_saved_notice'.tr()
+                      : 'payment_local_sim_notice'.tr())
                 : 'Votre réservation a été validée avec succès par le serveur.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 14, color: textSecondary),
@@ -250,7 +254,9 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
                     ),
                     child: Text(
                       isLocalSimulation
-                          ? 'payment_local_sim_badge'.tr()
+                          ? (isSavedSimulation
+                                ? 'payment_local_sim_saved_badge'.tr()
+                                : 'payment_local_sim_badge'.tr())
                           : 'ENVIRONNEMENT TEST / SANDBOX (FIRESTORE)',
                       style: const TextStyle(
                         color: Color(0xFFD97706),
@@ -592,23 +598,30 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
     bool isSmall = false,
   }) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: isSmall ? 12 : 13.5,
-            color: const Color(0xFF64748B),
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: isSmall ? 12 : 13.5,
+              color: const Color(0xFF64748B),
+            ),
           ),
         ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: highlight ? 18 : (isSmall ? 12 : 14),
-            fontWeight: (isBold || highlight)
-                ? FontWeight.bold
-                : FontWeight.w600,
-            color: highlight ? const Color(0xFF0D544E) : textColor,
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            softWrap: true,
+            style: TextStyle(
+              fontSize: highlight ? 18 : (isSmall ? 12 : 14),
+              fontWeight: (isBold || highlight)
+                  ? FontWeight.bold
+                  : FontWeight.w600,
+              color: highlight ? const Color(0xFF0D544E) : textColor,
+            ),
           ),
         ),
       ],

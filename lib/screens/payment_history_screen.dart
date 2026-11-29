@@ -15,7 +15,7 @@ class PaymentHistoryScreen extends StatefulWidget {
 }
 
 class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
-  String _selectedFilter = 'tous'; // 'tous', 'succes', 'en_attente', 'echec'
+  String _selectedFilter = 'tous';
 
   @override
   Widget build(BuildContext context) {
@@ -80,14 +80,14 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                 .toList();
           }
 
-          // Calcul du total réglé avec succès
+          // calcul du total réglé avec succès
           final double totalSpent = allPayments
               .where((p) => p.isSuccess)
               .fold(0.0, (sum, p) => sum + p.totalAmount);
 
           return Column(
             children: [
-              // 1. CARTE RÉCAPITULATIF TOTAL DÉPENSÉ
+              // total payé
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 18,
@@ -154,7 +154,6 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                 ),
               ),
 
-              // 2. FILTRES RAPIDES (CHIPS)
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(
@@ -207,7 +206,6 @@ class _PaymentHistoryScreenState extends State<PaymentHistoryScreen> {
                 ),
               ),
 
-              // 3. LISTE DES TRANSACTIONS
               Expanded(
                 child: filteredPayments.isEmpty
                     ? Center(

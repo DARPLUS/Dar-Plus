@@ -281,7 +281,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
       if (picked != null) {
         final file = File(picked.path);
 
-        // Show loading indicator
+        //loading indicator
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -305,7 +305,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
           );
         }
 
-        // Upload to Firebase Storage
+        // upload 
         final downloadUrl = await FirebaseService().uploadProfileImage(file);
 
         if (downloadUrl != null) {
@@ -323,7 +323,6 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
             );
           }
         } else {
-          // Fallback to base64 if Storage fails
           final Uint8List bytes = await picked.readAsBytes();
           final base64Str = base64Encode(bytes);
           setState(() {
@@ -381,7 +380,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
     double fontSize = 22,
     double borderRadius = 18,
   }) {
-    // Priorité 1 : photo personnalisée stockée en base64 (upload local)
+    // photo personnalisée stockée 
     if (_photoBase64 != null && _photoBase64!.isNotEmpty) {
       try {
         final bytes = base64Decode(_photoBase64!);
@@ -409,7 +408,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
         );
       } catch (_) {}
     }
-    // Priorité 2 : URL Firebase Storage / Google
+    // Firebase storage 
     if (_photoUrl != null && _photoUrl!.isNotEmpty) {
       return Container(
         width: size,
@@ -1019,7 +1018,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. TOP HEADER (matches screenshot 1 exactly)
+            // header
             Container(
               width: double.infinity,
               padding: EdgeInsets.only(
@@ -1032,7 +1031,6 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title + Settings Cog Row
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -1058,10 +1056,8 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
 
                   const SizedBox(height: 12),
 
-                  // Avatar + User Info Row
                   Row(
                     children: [
-                      // Rounded Square Avatar with edit badge
                       Stack(
                         children: [
                           _buildProfileAvatar(),
@@ -1146,7 +1142,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
 
                   const SizedBox(height: 20),
 
-                  // 3 Stat Cards Row (Réservations, Ma note, Favoris)
+                  // cards row 
                   Row(
                     children: [
                       StreamBuilder<List<Map<String, dynamic>>>(
@@ -1221,13 +1217,12 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
               ),
             ),
 
-            // 2. MAIN BODY
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // SECTION 1: COMPTE
+                    //compte
                   _buildSectionHeader('account_header'.tr()),
                   _buildCardContainer([
                     _buildMenuItem(
@@ -1330,7 +1325,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
 
                   const SizedBox(height: 20),
 
-                  // SECTION 2: PRÉFÉRENCES (matches screenshot 2)
+                  // preferences
                   _buildSectionHeader('preferences_header'.tr()),
                   _buildCardContainer([
                     _buildThemeTile(
@@ -1372,7 +1367,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
                                 ? 'Français'
                                 : (context.locale.languageCode == 'en'
                                       ? 'English'
-                                      : 'العربية'),
+                                      : 'العربية التونسية'),
                             style: const TextStyle(
                               fontSize: 13.5,
                               color: Color(0xFF64748B),
@@ -1385,7 +1380,7 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
 
                   const SizedBox(height: 20),
 
-                  // SECTION 3: SUPPORT (matches screenshot 2)
+                  // support
                   _buildSectionHeader('support_header'.tr()),
                   _buildCardContainer([
                     _buildMenuItem(
@@ -1415,13 +1410,13 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
 
                   const SizedBox(height: 20),
 
-                  // SECTION 4: LANGUE (matches screenshot 3)
+                  // language
                   _buildSectionHeader('language_header'.tr()),
                   _buildCardContainer([_buildLanguageTile()]),
 
                   const SizedBox(height: 24),
 
-                  // SECTION 5: DÉCONNEXION BUTTON (matches screenshot 3)
+                  // deconnexion
                   InkWell(
                     onTap: _handleLogout,
                     borderRadius: BorderRadius.circular(18),
@@ -2465,7 +2460,11 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
     const langs = [
       {'code': 'fr', 'name': 'Français', 'nameKey': 'language_fr'},
       {'code': 'en', 'name': 'English', 'nameKey': 'language_en'},
-      {'code': 'ar', 'name': 'العربية', 'nameKey': 'language_ar'},
+      {
+        'code': 'ar',
+        'name': 'العربية التونسية',
+        'nameKey': 'language_ar',
+      },
     ];
 
     final current = langs.firstWhere(
@@ -2550,7 +2549,6 @@ class _ClientProfileScreenState extends State<ClientProfileScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Handle bar
               Center(
                 child: Container(
                   width: 40,

@@ -148,6 +148,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
   // Categories list (8 catégories · 7 actives)
   List<Map<String, dynamic>> _dashboardUsers = const [];
   StreamSubscription<List<Map<String, dynamic>>>? _usersCountSub;
+  String? _lastSyncedPublicMetricsKey;
 
   final List<Map<String, dynamic>> _adminCategories = [
     {
@@ -259,6 +260,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       }
     });
     _usersCountSub = FirebaseService().streamUsers().listen((list) {
+      final metricsKey = FirebaseService.computeAdminLandingMetrics(
+        list,
+      ).join('_');
+      if (metricsKey != _lastSyncedPublicMetricsKey) {
+        _lastSyncedPublicMetricsKey = metricsKey;
+        unawaited(FirebaseService().syncPublicAdminLandingMetricsFromUsers(list));
+      }
       if (mounted) {
         setState(() {
           _dashboardUsers = list;

@@ -4074,22 +4074,85 @@ class FirebaseService {
 
   // Disponibilité du Pro
 
+  /// Computes `[activeClients, activeProfessionals, availableProfessionals]`
+  /// from user profile maps.
+  static List<int> computeAdminLandingMetrics(
+    Iterable<Map<String, dynamic>> users,
+  ) {
+    var activeClients = 0;
+    var activePros = 0;
+    var availablePros = 0;
+    for (final user in users) {
+      if (user['isActive'] == false) continue;
+      final role = user['role'];
+      if (role == 'client') {
+        activeClients++;
+      } else if (role == 'professionnel' && user['isApproved'] == true) {
+        activePros++;
+        if (user['available'] == true) availablePros++;
+      }
+    }
+    return [activeClients, activePros, availablePros];
+  }
+
   /// Counts live platform metrics used on the admin sign-in screen.
   /// The three numbers are: active clients, approved active pros, and
   /// approved active pros who marked themselves available.
   Future<List<int>> getAdminLandingMetrics() async {
     if (!_isFirebaseInitialized) {
-      throw StateError('Firebase n’est pas initialisé.');
+      return computeAdminLandingMetrics(_localUsers.values);
     }
-    final result = await FirebaseFunctions.instance
-        .httpsCallable('getPublicAdminLandingMetrics')
-        .call();
-    final data = Map<String, dynamic>.from(result.data as Map);
-    return [
-      (data['activeClients'] as num?)?.toInt() ?? 0,
-      (data['activeProfessionals'] as num?)?.toInt() ?? 0,
-      (data['availableProfessionals'] as num?)?.toInt() ?? 0,
-    ];
+
+    try {
+      final result = await FirebaseFunctions.instance
+          .httpsCallable('getPublicAdminLandingMetrics')
+          .call()
+          .timeout(const Duration(seconds: 6));
+      final data = Map<String, dynamic>.from(result.data as Map);
+      return [
+        (data['activeClients'] as num?)?.toInt() ?? 0,
+        (data['activeProfessionals'] as num?)?.toInt() ?? 0,
+        (data['availableProfessionals'] as num?)?.toInt() ?? 0,
+      ];
+    } catch (_) {
+      // Fallback to public aggregate snapshot if Cloud Functions are unavailable.
+      final doc = await FirebaseFirestore.instance
+          .collection('platform_settings')
+          .doc('public_metrics')
+          .get()
+          .timeout(const Duration(seconds: 6));
+      final data = doc.data();
+      if (!doc.exists || data == null) {
+        rethrow;
+      }
+      return [
+        (data['activeClients'] as num?)?.toInt() ?? 0,
+        (data['activeProfessionals'] as num?)?.toInt() ?? 0,
+        (data['availableProfessionals'] as num?)?.toInt() ?? 0,
+      ];
+    }
+  }
+
+  /// Syncs aggregate landing counts to `platform_settings/public_metrics`
+  /// when an admin views the dashboard.
+  Future<void> syncPublicAdminLandingMetricsFromUsers(
+    List<Map<String, dynamic>> users,
+  ) async {
+    if (!_isFirebaseInitialized) return;
+    final counts = computeAdminLandingMetrics(users);
+    try {
+      await FirebaseFirestore.instance
+          .collection('platform_settings')
+          .doc('public_metrics')
+          .set({
+            'activeClients': counts[0],
+            'activeProfessionals': counts[1],
+            'availableProfessionals': counts[2],
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+    } catch (e) {
+      debugPrint('syncPublicAdminLandingMetricsFromUsers skipped: $e');
+    }
   }
 
   /// Met à jour le champ `available` du pro connecté dans Firestore

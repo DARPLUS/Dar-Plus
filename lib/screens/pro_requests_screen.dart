@@ -406,7 +406,7 @@ class _RequestTabView extends StatelessWidget {
   }
 }
 
-// ── Booking Card ──────────────────────────────────────────────────────────────
+// booking card
 class _BookingCard extends StatelessWidget {
   final Map<String, dynamic> booking;
   final VoidCallback onTap;
@@ -493,7 +493,7 @@ class _BookingCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Header ──────────────────────────────────────────
+              // header
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(

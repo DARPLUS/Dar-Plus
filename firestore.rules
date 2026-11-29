@@ -313,8 +313,16 @@ service cloud.firestore {
     }
 
     match /platform_settings/{settingId} {
-      allow read: if signedIn();
-      allow write: if isSuperAdmin() && settingId == 'global';
+      allow read: if signedIn() || settingId == 'public_metrics';
+      allow write: if (isSuperAdmin() && settingId == 'global')
+        || (isAdmin()
+          && settingId == 'public_metrics'
+          && request.resource.data.keys().hasOnly([
+            'activeClients', 'activeProfessionals', 'availableProfessionals', 'updatedAt'
+          ])
+          && request.resource.data.activeClients is int
+          && request.resource.data.activeProfessionals is int
+          && request.resource.data.availableProfessionals is int);
     }
 
     match /platform_commissions/{commissionId} {

@@ -41,7 +41,11 @@ const callableOptions = {
 
 /** Returns only aggregate counts safe to display before a user signs in. */
 export const getPublicAdminLandingMetrics = onCall(
-  callableOptions,
+  {
+    ...callableOptions,
+    // Public landing counts contain no PII; avoid blocking localhost debug sessions.
+    enforceAppCheck: false,
+  },
   async () => {
     const users = db.collection('users');
     const [clients, professionals, availableProfessionals] = await Promise.all([

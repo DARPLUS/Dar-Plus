@@ -86,7 +86,7 @@ class FirebaseService {
   factory FirebaseService() => _instance;
   FirebaseService._internal();
 
-  // Credentials admin lus depuis .env
+  // ── Credentials admin lus depuis .env ──────────────────────────
   static String get _adminRootEmail =>
       (dotenv.env['ADMIN_ROOT_EMAIL'] ?? 'admin@darplus.tn')
           .trim()
@@ -1464,9 +1464,7 @@ class FirebaseService {
         final deleted = await deleteUser(uid, email);
         return {
           'success': deleted,
-          'message': deleted
-              ? 'Compte supprimé.'
-              : 'Suppression impossible en mode démo.',
+          'message': deleted ? 'Compte supprimé.' : 'Suppression impossible en mode démo.',
         };
       }
       final result = await FirebaseFunctions.instance
@@ -1480,7 +1478,8 @@ class FirebaseService {
     } on FirebaseFunctionsException catch (error) {
       debugPrint('Erreur de suppression du compte administrateur: $error');
       final message = switch (error.code) {
-        'not-found' || 'unimplemented' => 'La fonction deleteManagedAdmin n’est pas déployée. Déploie-la avec firebase deploy --only functions:deleteManagedAdmin.',
+        'not-found' || 'unimplemented' =>
+          'La fonction deleteManagedAdmin n’est pas déployée. Déploie-la avec firebase deploy --only functions:deleteManagedAdmin.',
         'permission-denied' =>
           error.message ?? 'Cette suppression est réservée au Super Admin.',
         'unauthenticated' =>
@@ -4086,25 +4085,7 @@ class FirebaseService {
     return Stream.value(List<Map<String, dynamic>>.from(_localFavoritesList));
   }
 
-  // Disponibilité du Pro
-
-  /// Counts live platform metrics used on the admin sign-in screen.
-  /// The three numbers are: active clients, approved active pros, and
-  /// approved active pros who marked themselves available.
-  Future<List<int>> getAdminLandingMetrics() async {
-    if (!_isFirebaseInitialized) {
-      throw StateError('Firebase n’est pas initialisé.');
-    }
-    final result = await FirebaseFunctions.instance
-        .httpsCallable('getPublicAdminLandingMetrics')
-        .call();
-    final data = Map<String, dynamic>.from(result.data as Map);
-    return [
-      (data['activeClients'] as num?)?.toInt() ?? 0,
-      (data['activeProfessionals'] as num?)?.toInt() ?? 0,
-      (data['availableProfessionals'] as num?)?.toInt() ?? 0,
-    ];
-  }
+  // ── Disponibilité du Pro ──────────────────────────────────────────────────
 
   /// Met à jour le champ `available` du pro connecté dans Firestore
   Future<void> updateProAvailability(bool available) async {
@@ -4126,7 +4107,7 @@ class FirebaseService {
     }
   }
 
-  // Services du Pro─
+  // ── Services du Pro ───────────────────────────────────────────────────────
 
   /// Stream des services créés par le pro connecté
   Stream<List<Map<String, dynamic>>> streamMyServices() {

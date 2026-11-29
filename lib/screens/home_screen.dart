@@ -111,6 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 'iconColor': cat['iconColor'],
               });
             }
+            // Always keep the "Plus" button at the end
             _categories.add({
               'name': 'Plus',
               'icon': Icons.add_rounded,
@@ -218,7 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
-  //photo du client 
+  /// Affiche la photo du client (base64 ou URL Storage/Google), sinon ses initiales.
   Widget _buildClientAvatarContent() {
     final raw = _clientPhotoBase64?.trim() ?? '';
     if (raw.isNotEmpty) {
@@ -276,6 +277,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
   }
 
+  // Quick actions shown below the home header.
   final List<Map<String, dynamic>> _quickActions = [
     {
       'id': 'urgent',
@@ -424,7 +426,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // dark top Header 
+          // 1. Dark Teal Top Header (matches screenshot)
           Container(
             width: double.infinity,
             padding: EdgeInsets.only(
@@ -437,7 +439,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // top row
+                // Top Row: Greetings + Bell + Avatar
                 Row(
                   children: [
                     Expanded(
@@ -516,7 +518,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 8),
                     Row(
                       children: [
-                        // notification bell
+                        // Notification Bell - opens a notifications panel (not admin)
                         GestureDetector(
                           onTap: () {
                             showModalBottomSheet(
@@ -621,7 +623,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 const SizedBox(height: 18),
 
-                // search bar
+                // Search Bar Input (matches screenshot)
                 Container(
                   height: 52,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -669,7 +671,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          // quick action cards
+          // 2. Quick action cards
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             child: Row(
@@ -757,7 +759,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          // real active promotion 
+          // 3. Real active promotion (when available)
           StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: FirebaseFirestore.instance
                 .collection('promotions')
@@ -881,7 +883,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 24),
 
-          // catégories Header
+          // 5. Catégories Header
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
@@ -919,7 +921,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 14),
 
-          // catégories Grid 
+          // Catégories Grid (Exact 9 icons as mockup)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: GridView.builder(
@@ -979,7 +981,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 24),
 
-          // professionnels header
+          // 6. Top Professionnels Header
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
@@ -1017,7 +1019,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 14),
 
-          // top professionnels cards 
+          // Top Professionnels Horizontal Cards from Firestore
           SizedBox(
             height: 215,
             child: StreamBuilder<List<Map<String, dynamic>>>(
@@ -1064,7 +1066,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // pro photo
+                            // Pro Photo with "• Disponible" pill
                             SizedBox(
                               width: double.infinity,
                               height: 105,
@@ -1264,6 +1266,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 24),
 
+          // 7. Près de vous Header
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
@@ -1278,6 +1281,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           const SizedBox(height: 12),
 
+          // Près de vous Vertical List (Real Firestore Stream)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: StreamBuilder<List<Map<String, dynamic>>>(
@@ -1407,7 +1411,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ],
                               ),
                             ),
-                            // price & availability 
+                            // Price & Availability Pill
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
@@ -2098,7 +2102,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // bottom navigation 
+  // 8. Bottom Navigation Bar matching screenshot
   Widget _buildBottomNav() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
@@ -2123,7 +2127,7 @@ class _HomeScreenState extends State<HomeScreen> {
           setState(() {
             _currentBottomNavIndex = index;
           });
-          // rafraîchit la photo de profil 
+          // Rafraîchit la photo de profil quand on revient à l'accueil
           if (index == 0) _loadProfilePhoto();
         },
         type: BottomNavigationBarType.fixed,
@@ -2186,7 +2190,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// notifications sheet 
+// ── Notifications Sheet ───────────────────────────────────────────────────────
 class _NotificationsSheet extends StatelessWidget {
   final bool isDark;
   final String clientName;
@@ -2297,7 +2301,7 @@ class _NotificationsSheet extends StatelessWidget {
               ),
             ),
             const Divider(height: 1),
-            // list
+            // List
             Expanded(
               child: StreamBuilder<List<Map<String, dynamic>>>(
                 stream: FirebaseService().streamClientNotifications(),

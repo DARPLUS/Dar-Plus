@@ -70,20 +70,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  String _serviceTypeLabel(String serviceType) => switch (serviceType) {
-    'Plomberie & Sanitaire' => 'register_service_plumbing'.tr(),
-    'Électricité & Éclairage' => 'register_service_electricity'.tr(),
-    'Ménage & Nettoyage à domicile' => 'register_service_cleaning'.tr(),
-    'Bricolage & Petits Travaux' => 'register_service_handyman'.tr(),
-    'Cuisine & Chef à domicile' => 'register_service_cooking'.tr(),
-    'Peinture & Rénovation' => 'register_service_painting'.tr(),
-    'Climatisation & Chauffage' => 'register_service_ac'.tr(),
-    'Menuiserie & Meubles' => 'register_service_carpentry'.tr(),
-    'Jardinage & Espaces verts' => 'register_service_gardening'.tr(),
-    'Serrurerie & Dépannage' => 'register_service_locksmith'.tr(),
-    _ => serviceType,
-  };
-
   Future<void> _handleSubmit() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -92,8 +78,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _passwordMismatch = true;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('password_mismatch'.tr()),
+        const SnackBar(
+          content: Text('Les mots de passe ne correspondent pas.'),
           backgroundColor: Color(0xFFDC2626),
         ),
       );
@@ -102,8 +88,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     if (!_acceptTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('accept_terms_error'.tr()),
+        const SnackBar(
+          content: Text('Veuillez accepter les conditions d\'utilisation.'),
           backgroundColor: Color(0xFFDC2626),
         ),
       );
@@ -113,8 +99,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (_accountType == AccountType.professionnel &&
         _selectedServiceType == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('register_service_type_required'.tr()),
+        const SnackBar(
+          content: Text('Veuillez sélectionner votre domaine de service.'),
           backgroundColor: Color(0xFFEA580C),
         ),
       );
@@ -128,7 +114,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final firebaseService = FirebaseService();
 
     if (_accountType == AccountType.client) {
-      // inscription client
+      // 1. Inscription CLIENT dans Firebase
       final phone = _phoneController.text.trim().isNotEmpty
           ? _phoneController.text.trim()
           : '+216 50 000 000';
@@ -161,7 +147,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
       }
     } else if (_accountType == AccountType.professionnel) {
-      
+      // 2. Soumission Demande PROFESSIONNEL pour examen Admin
       final phone = _phoneController.text.trim().isNotEmpty
           ? _phoneController.text.trim()
           : '+216 52 000 000';
@@ -194,15 +180,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
         _showProSuccessDialog();
 
-        // notif admin
+        // Notification active pour l'administrateur
         NotificationService.showClickableAdminBanner(
           context,
           InAppNotification(
             id: 'notif_${DateTime.now().millisecondsSinceEpoch}',
-            title: 'pro_application_notification_title'.tr(),
-            message: 'pro_application_notification_body'.tr(
-              args: [_fullNameController.text, _selectedServiceType!],
-            ),
+            title: 'Nouvelle demande Pro reçue !',
+            message:
+                '${_fullNameController.text} souhaite créer un compte pour "${_selectedServiceType!}". Cliquez pour vérifier ses coordonnées.',
             proApplication: proApp,
             timestamp: DateTime.now(),
           ),
@@ -224,7 +209,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
       }
     } else {
-      // création compte Admin
+      // 3. Création Compte ADMINISTRATEUR
       final result = await firebaseService.registerAdmin(
         fullName: _fullNameController.text,
         phone: _phoneController.text.trim().isNotEmpty
@@ -581,7 +566,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // boutton retour
+                // 1. Bouton Retour (Squircle blanc épuré) + Logo Dar Plus
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -633,7 +618,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 22),
 
-                // titre & sous-titre 
+                // 2. Titre & Sous-titre (Exactement comme le screenshot)
                 Text(
                   'register_title'.tr(),
                   style: TextStyle(
@@ -655,7 +640,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 22),
 
-                // sélecteur de rôle segmenté 
+                // 3. Sélecteur de rôle Segmenté (Client / Professionnel)
                 Container(
                   height: 52,
                   padding: const EdgeInsets.all(4),
@@ -716,7 +701,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       : null,
                 ),
 
-                // si professionnel : spécialité et téléphone pro
+                // Si Professionnel : Spécialité et Téléphone pro
                 if (_accountType == AccountType.professionnel) ...[
                   const SizedBox(height: 18),
                   _buildFieldLabel('specialty_label'.tr()),
@@ -762,7 +747,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         return DropdownMenuItem(
                           value: service,
                           child: Text(
-                            _serviceTypeLabel(service),
+                            service,
                             style: TextStyle(fontSize: 14.5, color: textColor),
                           ),
                         );
@@ -772,9 +757,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           _selectedServiceType = val;
                         });
                       },
-                      validator: (v) => v == null
-                          ? 'register_service_type_required'.tr()
-                          : null,
+                      validator: (v) =>
+                          v == null ? 'Veuillez sélectionner un métier' : null,
                     ),
                   ),
 
@@ -785,7 +769,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     hintText: '+216 52 123 456',
                     keyboardType: TextInputType.phone,
                     validator: (v) => v == null || v.trim().isEmpty
-                        ? 'admin_phone_required'.tr()
+                        ? 'Numéro de téléphone requis'
                         : null,
                   ),
 
@@ -812,7 +796,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 18),
 
-                // champ : mot de passe
+                // 6. Champ : Mot de passe
                 _buildFieldLabel('password_label'.tr()),
                 _buildCustomTextField(
                   controller: _passwordController,
@@ -844,7 +828,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 18),
 
-                // champ : confirmer le mot de passe 
+                // 7. Champ : Confirmer le mot de passe (avec gestion visuelle de l'erreur comme le screenshot)
                 _buildFieldLabel('confirm_password_label'.tr()),
                 _buildCustomTextField(
                   controller: _confirmPasswordController,
@@ -897,7 +881,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 18),
 
-                // j'accepte les conditions d'utilisation
+                // 8. Case à cocher : J'accepte les conditions d'utilisation
                 GestureDetector(
                   onTap: () {
                     setState(() {
@@ -950,7 +934,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 18),
 
-                // bannière d'information pro 
+                // 9. Bannière d'information Pro (Jaune pastel comme le screenshot)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(14),
@@ -985,7 +969,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 22),
 
-                // bouton d'action principal 
+                // 10. Bouton d'action principal : Créer mon compte (Vert foncé #0D544E)
                 SizedBox(
                   width: double.infinity,
                   height: 52,
@@ -1021,7 +1005,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 18),
 
-                // lien bas de page 
+                // 11. Lien bas de page : Déjà inscrit ? Se connecter
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [

@@ -7,6 +7,8 @@ import '../core/localization/service_type_localizer.dart';
 import '../services/firebase_service.dart';
 import '../widgets/booking_client_avatar.dart';
 
+/// Read-only profile for the other participant in a booking conversation.
+/// It only uses profile details already available to both booking participants.
 class ChatParticipantProfileScreen extends StatelessWidget {
   const ChatParticipantProfileScreen({
     super.key,

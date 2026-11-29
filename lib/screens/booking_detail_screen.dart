@@ -185,7 +185,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // header 
+            // ── 1. Header card ──────────────────────────────────────
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -276,7 +276,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
 
             const SizedBox(height: 20),
 
-            // informations 
+            // ── 2. Informations ──────────────────────────────────────
             _SectionTitle(
               title: 'booking_date'.tr(),
               icon: Icons.info_outline_rounded,
@@ -345,7 +345,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
 
             const SizedBox(height: 20),
 
-            //contact pro
+            // ── 3. Contact pro ───────────────────────────────────────
             if (proPhone.isNotEmpty || proId.isNotEmpty) ...[
               _SectionTitle(
                 title: 'contact_pro'.tr(),
@@ -486,7 +486,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
             BookingReportButton(booking: booking, isProfessional: false),
             const SizedBox(height: 20),
 
-            //statut 
+            // ── 4. Timeline statut ───────────────────────────────────
             if (!isCancelled) ...[
               _SectionTitle(
                 title: 'status'.tr(),
@@ -515,7 +515,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
               const SizedBox(height: 20),
             ],
 
-            //bouton annuler 
+            // ── 5. Bouton annuler ────────────────────────────────────
             if (isCancellable) ...[
               SizedBox(
                 width: double.infinity,
@@ -613,7 +613,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
   }
 }
 
-//widgets helpers 
+// ── Widgets helpers ───────────────────────────────────────────────────────────
 
 class _SectionTitle extends StatelessWidget {
   final String title;

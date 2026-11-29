@@ -29,7 +29,7 @@ class _CatalogSearchScreenState extends State<CatalogSearchScreen> {
   String _sortBy = 'rating';
   double _minRating = 0.0;
 
-  // chargées catégories
+  // Catégories dynamiques chargées depuis Firestore
   List<Map<String, dynamic>> _dynamicCategories = [];
 
   @override
@@ -141,7 +141,7 @@ class _CatalogSearchScreenState extends State<CatalogSearchScreen> {
             ),
           ),
 
-          // horizontal category 
+          // 2. Horizontal Category Pills (dynamiques)
           StreamBuilder<List<Map<String, dynamic>>>(
             stream: FirebaseService().streamCategories(),
             builder: (context, snapshot) {
@@ -222,7 +222,7 @@ class _CatalogSearchScreenState extends State<CatalogSearchScreen> {
 
           const SizedBox(height: 8),
 
-          //results counter
+          // 3. Results Counter (temps réel)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
             child: StreamBuilder<List<Map<String, dynamic>>>(
@@ -282,7 +282,7 @@ class _CatalogSearchScreenState extends State<CatalogSearchScreen> {
             ),
           ),
 
-          // stream of pros
+          // 4. Stream of Pros
           Expanded(
             child: StreamBuilder<List<Map<String, dynamic>>>(
               stream: FirebaseService().streamPros(
@@ -300,6 +300,7 @@ class _CatalogSearchScreenState extends State<CatalogSearchScreen> {
 
                 var pros = snapshot.data ?? [];
 
+                // Filtre par note minimale
                 if (_minRating > 0) {
                   pros = pros
                       .where(

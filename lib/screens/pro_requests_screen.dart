@@ -284,7 +284,7 @@ String _normalizeBookingStatus(dynamic value) {
   return raw;
 }
 
-// tab view 
+// ── Tab view ──────────────────────────────────────────────────────────────────
 class _RequestTabView extends StatelessWidget {
   final List<Map<String, dynamic>> allBookings;
   final bool isLoading;
@@ -400,7 +400,7 @@ class _RequestTabView extends StatelessWidget {
   }
 }
 
-// booking card
+// ── Booking Card ──────────────────────────────────────────────────────────────
 class _BookingCard extends StatelessWidget {
   final Map<String, dynamic> booking;
   final bool isExpanded;
@@ -470,7 +470,7 @@ class _BookingCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // header
+              // ── Header ──────────────────────────────────────────
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(
@@ -638,7 +638,7 @@ class _BookingCard extends StatelessWidget {
                 ),
               ),
 
-              // détails expandables
+              // ── Détails expandables ─────────────────────────────
               AnimatedCrossFade(
                 firstChild: const SizedBox.shrink(),
                 secondChild: _ExpandedDetails(
@@ -667,7 +667,7 @@ class _BookingCard extends StatelessWidget {
   }
 }
 
-//détails expandables
+// ── Détails expandables ───────────────────────────────────────────────────────
 class _ExpandedDetails extends StatelessWidget {
   final Map<String, dynamic> booking;
   final String bookingId;
@@ -983,7 +983,7 @@ class _ExpandedDetails extends StatelessWidget {
   }
 }
 
-// info chip
+// ── Info Chip ─────────────────────────────────────────────────────────────────
 class _InfoChip extends StatelessWidget {
   final IconData icon;
   final String label;

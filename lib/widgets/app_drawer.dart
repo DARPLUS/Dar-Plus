@@ -154,20 +154,20 @@ class AppDrawer extends StatelessWidget {
                   leading: const Icon(Icons.language_rounded),
                   title: Text(loc.translate('language')),
                   trailing: DropdownButton<String>(
-                    value: localeProvider.locale.languageCode,
+                    value: context.locale.languageCode,
                     underline: const SizedBox(),
                     items: const [
                       DropdownMenuItem(value: 'fr', child: Text('Français')),
                       DropdownMenuItem(value: 'en', child: Text('English')),
-                      DropdownMenuItem(value: 'ar', child: Text('العربية')),
+                      DropdownMenuItem(
+                        value: 'ar',
+                        child: Text('العربية التونسية'),
+                      ),
                     ],
                     onChanged: (lang) async {
                       if (lang != null) {
                         final newLoc = Locale(lang);
-                        await context.setLocale(newLoc);
-                        if (context.mounted) {
-                          localeProvider.setLocale(newLoc);
-                        }
+                        await localeProvider.setLocale(newLoc, context);
                       }
                     },
                   ),
@@ -312,8 +312,8 @@ class AppDrawer extends StatelessWidget {
     final isSelected = provider.themeMode == mode;
 
     return InkWell(
-      onTap: () {
-        provider.setThemeMode(mode);
+      onTap: () async {
+        await provider.setThemeMode(mode);
         Navigator.pop(ctx);
       },
       borderRadius: BorderRadius.circular(14),

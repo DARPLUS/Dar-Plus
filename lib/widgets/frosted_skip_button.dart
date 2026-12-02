@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 
 class FrostedSkipButton extends StatelessWidget {
   final VoidCallback onTap;
@@ -30,8 +31,8 @@ class FrostedSkipButton extends StatelessWidget {
                   width: 1,
                 ),
               ),
-              child: const Text(
-                'Passer',
+              child: Text(
+                'onboarding_skip'.tr(),
                 style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,

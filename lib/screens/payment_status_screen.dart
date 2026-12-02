@@ -30,7 +30,6 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
   @override
   void initState() {
     super.initState();
-    // En environnement de test / dev, simuler le retour webhook du serveur
     if (widget.autoSimulateServerResponse &&
         !FirebaseService().isFirebaseInitialized) {
       PaymentService().simulateServerWebhookResponse(
@@ -62,7 +61,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
           builder: (_) => HomeScreen(
-            initialTab: initialTab, // 4: Mes réservations
+            initialTab: initialTab, 
           ),
         ),
         (route) => false,
@@ -92,7 +91,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
         : const Color(0xFF64748B);
 
     return PopScope(
-      canPop: false, // Bloquer le retour arrière standard pendant le traitement pour éviter un double paiement
+      canPop: false, 
       child: Scaffold(
         backgroundColor: isDark
             ? const Color(0xFF0F172A)
@@ -103,7 +102,6 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
             builder: (context, snapshot) {
               final payment = snapshot.data;
 
-              // Si les données sont en cours de chargement initial
               if (payment == null) {
                 return Center(
                   child: Column(
@@ -120,7 +118,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
                 );
               }
 
-              // ================= ÉTAT 1 : SUCCÈS =================
+              // succès
               if (payment.isSuccess) {
                 return _buildSuccessView(
                   payment,
@@ -132,7 +130,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
                 );
               }
 
-              // ================= ÉTAT 2 : ÉCHEC =================
+              // echec
               if (payment.isFailed) {
                 return _buildFailedView(
                   payment,
@@ -144,7 +142,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
                 );
               }
 
-              // ================= ÉTAT 3 : ANNULATION =================
+              // annulation
               if (payment.isCancelled) {
                 return _buildCancelledView(
                   payment,
@@ -156,7 +154,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
                 );
               }
 
-              // ================= ÉTAT 4 : EN ATTENTE (PENDING) =================
+              // en attente
               return _buildPendingView(
                 payment,
                 cardBg,
@@ -172,7 +170,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
     );
   }
 
-  // --- 1. VUE SUCCÈS ---
+  // success 
   Widget _buildSuccessView(
     PaymentModel payment,
     Color cardBg,
@@ -228,7 +226,6 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
           ),
           const SizedBox(height: 28),
 
-          // Reçu officiel du serveur
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -363,7 +360,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
     );
   }
 
-  // --- 2. VUE ÉCHEC ---
+  // echec
   Widget _buildFailedView(
     PaymentModel payment,
     Color cardBg,
@@ -441,7 +438,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
     );
   }
 
-  // --- 3. VUE ANNULATION ---
+  // annulation
   Widget _buildCancelledView(
     PaymentModel payment,
     Color cardBg,
@@ -511,7 +508,7 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
     );
   }
 
-  // --- 4. VUE EN ATTENTE (PENDING) ---
+  // en attente
   Widget _buildPendingView(
     PaymentModel payment,
     Color cardBg,
@@ -561,7 +558,6 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
           ),
           const SizedBox(height: 40),
 
-          // Bouton d'annulation tant que c'est en attente
           OutlinedButton(
             onPressed: _isCancelling ? null : _handleCancel,
             style: OutlinedButton.styleFrom(

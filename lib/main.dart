@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'theme/app_theme.dart';
 import 'services/firebase_service.dart';
@@ -21,6 +23,12 @@ import 'providers/commission_provider.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await EasyLocalization.ensureInitialized();
+
+  final preferences = await SharedPreferences.getInstance();
+  final savedLanguage = preferences.getString('selected_locale');
+  final startLocale = Locale(
+    ['fr', 'en', 'ar'].contains(savedLanguage) ? savedLanguage! : 'fr',
+  );
 
   // Charger les variables d'environnement depuis .env
   await dotenv.load(fileName: '.env');
@@ -45,6 +53,7 @@ void main() async {
       supportedLocales: const [Locale('fr'), Locale('en'), Locale('ar')],
       path: 'assets/translations',
       fallbackLocale: const Locale('fr'),
+      startLocale: startLocale,
       child: MultiProvider(
         providers: [
           ChangeNotifierProvider(create: (_) => ThemeProvider()),
@@ -93,8 +102,12 @@ class DarPlusApp extends StatelessWidget {
       onGenerateRoute: AppRoutes.onGenerateRoute,
 
       // Superposition globale des appels audio (client <-> professionnel)
-      builder: (context, child) =>
-          CallOverlay(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => Directionality(
+        textDirection: context.locale.languageCode == 'ar'
+            ? ui.TextDirection.rtl
+            : ui.TextDirection.ltr,
+        child: CallOverlay(child: child ?? const SizedBox.shrink()),
+      ),
     );
   }
 }

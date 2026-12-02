@@ -31,11 +31,13 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isLoading = false;
   bool _isGoogleLoading = false;
   bool _rememberMe = true;
+  late Future<List<int>> _adminLandingMetrics;
 
   @override
   void initState() {
     super.initState();
     _emailController = TextEditingController(text: widget.prefilledEmail ?? '');
+    _adminLandingMetrics = FirebaseService().getAdminLandingMetrics();
   }
 
   @override
@@ -106,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       final bool mustChangePassword = result['mustChangePassword'] == true;
 
-      // Redirection automatique selon le rôle détecté
+      // redirection selon le rôle 
       if (role == 'admin' || role == 'super_admin') {
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(
@@ -141,7 +143,7 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       }
     } else {
-      // Gestion des cas spécifiques d'attente de validation ou de rejet
+      // gestion des cas  de validation ou de rejet
       final code = result['code'] as String?;
       if (code == 'PENDING_APPROVAL') {
         _showPendingApprovalDialog(result['message'] as String);
@@ -327,18 +329,21 @@ class _LoginScreenState extends State<LoginScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFFDBA74)),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.notifications_active_outlined,
                     size: 18,
                     color: Color(0xFFEA580C),
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'L\'admin a reçu vos informations dans son dashboard et vérifie vos coordonnées.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF9A3412)),
+                      'admin_signup_received_review'.tr(),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF9A3412),
+                      ),
                     ),
                   ),
                 ],
@@ -352,7 +357,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Navigator.pop(ctx);
               ContactAdminSheet.show(context);
             },
-            child: const Text('Contacter le support'),
+            child: Text('contact_support'.tr()),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
@@ -360,7 +365,7 @@ class _LoginScreenState extends State<LoginScreen> {
               backgroundColor: const Color(0xFF0C5050),
               foregroundColor: Colors.white,
             ),
-            child: const Text('Compris'),
+            child: Text('admin_understood'.tr()),
           ),
         ],
       ),
@@ -372,13 +377,13 @@ class _LoginScreenState extends State<LoginScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.cancel_rounded, color: Color(0xFFEF4444), size: 26),
-            SizedBox(width: 10),
+            const Icon(Icons.cancel_rounded, color: Color(0xFFEF4444), size: 26),
+            const SizedBox(width: 10),
             Text(
-              'Demande non validée',
-              style: TextStyle(
+              'login_rejected_title'.tr(),
+              style: const TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
                 color: AppTheme.titleColor,
@@ -400,7 +405,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Navigator.pop(ctx);
               ContactAdminSheet.show(context);
             },
-            child: const Text('Contacter l\'administration'),
+            child: Text('contact_administration'.tr()),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
@@ -408,7 +413,7 @@ class _LoginScreenState extends State<LoginScreen> {
               backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
             ),
-            child: const Text('Fermer'),
+            child: Text('close'.tr()),
           ),
         ],
       ),
@@ -658,7 +663,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
-                                  child: const Text('Annuler'),
+                                  child: Text('cancel'.tr()),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -747,7 +752,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final adminSurface = isDark ? const Color(0xFF0F172A) : Colors.white;
     if (!isDesktop) {
-      // Responsive layout for narrower screens on Web (single column)
+      
       return Scaffold(
         backgroundColor: adminSurface,
         body: SingleChildScrollView(
@@ -772,14 +777,11 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     }
 
-    // Exact Split Screen Layout for Desktop / Web
     return Scaffold(
       backgroundColor: adminSurface,
       body: Row(
         children: [
-          // Left Dark Panel (46% width)
           Expanded(flex: 46, child: _buildAdminLeftPanel(isCompact: false)),
-          // Right Clean Form Panel (54% width)
           Expanded(
             flex: 54,
             child: Container(
@@ -846,7 +848,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ? MainAxisAlignment.start
                   : MainAxisAlignment.spaceBetween,
               children: [
-                // Top Brand: [D+] DAR PLUS / ADMINISTRATION
+                // top brand
                 Row(
                   children: [
                     Container(
@@ -871,8 +873,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
-                      children: const [
-                        Text(
+                      children: [
+                        const Text(
                           'DAR PLUS',
                           style: TextStyle(
                             color: Colors.white,
@@ -883,7 +885,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         SizedBox(height: 1),
                         Text(
-                          'ADMINISTRATION',
+                          'admin_brand_subtitle'.tr(),
                           style: TextStyle(
                             color: Color(0xFF64748B),
                             fontSize: 9.5,
@@ -898,11 +900,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 if (isCompact) const SizedBox(height: 32),
 
-                // Center Content Block
+                // center content block
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Badge: • CONSOLE SÉCURISÉE
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -929,8 +930,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
-                          const Text(
-                            'CONSOLE SÉCURISÉE',
+                          Text(
+                            'admin_secure_console'.tr(),
                             style: TextStyle(
                               color: Color(0xFF2DD4BF),
                               fontSize: 10.5,
@@ -945,8 +946,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
                     // Main Title
                     RichText(
-                      text: const TextSpan(
-                        style: TextStyle(
+                      text: TextSpan(
+                        style: const TextStyle(
                           fontSize: 36,
                           fontWeight: FontWeight.w800,
                           height: 1.18,
@@ -955,24 +956,23 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         children: [
                           TextSpan(
-                            text: 'Pilotez DAR PLUS,\n',
-                            style: TextStyle(color: Colors.white),
+                            text: 'admin_landing_title_primary'.tr(),
+                            style: const TextStyle(color: Colors.white),
                           ),
                           TextSpan(
-                            text: 'en toute confiance.',
-                            style: TextStyle(color: Color(0xFF2DD4BF)),
+                            text: 'admin_landing_title_accent'.tr(),
+                            style: const TextStyle(color: Color(0xFF2DD4BF)),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 16),
 
-                    // Subtitle
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 420),
-                      child: const Text(
-                        'Supervisez les utilisateurs, les interventions et les paiements depuis un espace centralisé conçu pour votre équipe.',
-                        style: TextStyle(
+                      child: Text(
+                        'admin_landing_subtitle'.tr(),
+                        style: const TextStyle(
                           color: Color(0xFF94A3B8),
                           fontSize: 13.5,
                           height: 1.5,
@@ -981,35 +981,51 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 36),
 
-                    // 3 KPI Cards Row
-                    Row(
-                      children: [
-                        _buildAdminStatCard('8,4K', 'Clients actifs'),
-                        const SizedBox(width: 12),
-                        _buildAdminStatCard('1,2K', 'Professionnels'),
-                        const SizedBox(width: 12),
-                        _buildAdminStatCard('99,9%', 'Disponibilité'),
-                      ],
+                    FutureBuilder<List<int>>(
+                      future: _adminLandingMetrics,
+                      builder: (context, snapshot) {
+                        final counts = snapshot.data;
+                        final values = counts == null || snapshot.hasError
+                            ? const ['—', '—', '—']
+                            : counts.map(_formatAdminMetric).toList();
+                        return Row(
+                          children: [
+                            _buildAdminStatCard(
+                              values[0],
+                              'admin_login_active_clients'.tr(),
+                            ),
+                            const SizedBox(width: 12),
+                            _buildAdminStatCard(
+                              values[1],
+                              'admin_kpi_professionals'.tr(),
+                            ),
+                            const SizedBox(width: 12),
+                            _buildAdminStatCard(
+                              values[2],
+                              'admin_login_available_pros'.tr(),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
 
                 if (isCompact) const SizedBox(height: 32),
 
-                // Bottom Footer of Left Panel
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
-                      '© 2026 DAR PLUS',
-                      style: TextStyle(
+                    Text(
+                      'admin_copyright'.tr(),
+                      style: const TextStyle(
                         color: Color(0xFF64748B),
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                     Row(
-                      children: const [
+                      children: [
                         Icon(
                           Icons.lock_outline_rounded,
                           color: Color(0xFF64748B),
@@ -1017,8 +1033,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         SizedBox(width: 6),
                         Text(
-                          'Connexion chiffrée',
-                          style: TextStyle(
+                          'admin_encrypted_connection'.tr(),
+                          style: const TextStyle(
                             color: Color(0xFF64748B),
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
@@ -1078,6 +1094,16 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  String _formatAdminMetric(int value) {
+    final digits = value.toString();
+    final formatted = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) formatted.write(' ');
+      formatted.write(digits[i]);
+    }
+    return formatted.toString();
+  }
+
   Widget _buildAdminLoginForm(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final headingColor = isDark ? Colors.white : const Color(0xFF0F172A);
@@ -1109,7 +1135,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 10),
 
-          // Big Heading: Heureux de vous revoir
           Text(
             'admin_login_welcome'.tr(),
             style: TextStyle(
@@ -1121,14 +1146,12 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 6),
 
-          // Subtitle
           Text(
             'admin_login_subtitle'.tr(),
             style: TextStyle(fontSize: 13.5, color: bodyColor),
           ),
           const SizedBox(height: 28),
 
-          // Email label
           Text(
             'admin_login_email'.tr(),
             style: TextStyle(
@@ -1139,7 +1162,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 8),
 
-          // Email Input
           TextFormField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
@@ -1193,7 +1215,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 18),
 
-          // Password Label & Forgot Password Link
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -1220,7 +1241,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 8),
 
-          // Password Input
+          // password 
           TextFormField(
             controller: _passwordController,
             obscureText: _obscurePassword,
@@ -1282,7 +1303,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Checkbox: Rester connecté pendant 30 jours
+          // rester connecté pendant 30 jours
           Row(
             children: [
               SizedBox(
@@ -1314,7 +1335,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 22),
 
-          // Accéder à la console →
           SizedBox(
             width: double.infinity,
             height: 48,
@@ -1356,7 +1376,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 22),
 
-          // Separator: APERÇU FRONTEND
           Row(
             children: [
               const Expanded(
@@ -1381,7 +1400,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 18),
 
-          // Utiliser le compte de démonstration
           SizedBox(
             width: double.infinity,
             height: 46,
@@ -1412,7 +1430,6 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 24),
 
-          // Security Notice Footer
           Center(
             child: Text(
               'admin_login_security_note'.tr(),
@@ -1478,15 +1495,15 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Top left warm orange/golden house icon badge with quick demo popup
+                  
                   PopupMenuButton<Map<String, String>>(
-                    tooltip: 'Comptes de test / Démos',
+                    tooltip: 'demo_accounts_tooltip'.tr(),
                     offset: const Offset(0, 52),
                     onSelected: (creds) {
                       _quickFillDemo(creds['email']!, creds['password']!);
                     },
                     itemBuilder: (_) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: {
                           'email': 'client@darplus.tn',
                           'password': 'password123',
@@ -1499,11 +1516,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Color(0xFF0C5050),
                             ),
                             SizedBox(width: 8),
-                            Text('Client (Karim)'),
+                            Text('demo_client_label'.tr()),
                           ],
                         ),
                       ),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: {
                           'email': 'ahmed.pro@darplus.tn',
                           'password': 'password123',
@@ -1516,11 +1533,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Color(0xFF10B981),
                             ),
                             SizedBox(width: 8),
-                            Text('Pro Validé (Ahmed - Plombier)'),
+                            Text('demo_approved_pro_label'.tr()),
                           ],
                         ),
                       ),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: {
                           'email': 'sami.attente@darplus.tn',
                           'password': 'password123',
@@ -1533,11 +1550,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Color(0xFFEA580C),
                             ),
                             SizedBox(width: 8),
-                            Text('Pro En Attente (Sami)'),
+                            Text('demo_pending_pro_label'.tr()),
                           ],
                         ),
                       ),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: {
                           'email': 'admin@darplus.tn',
                           'password': 'admin123',
@@ -1550,11 +1567,11 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Color(0xFFD97706),
                             ),
                             SizedBox(width: 8),
-                            Text('Super Admin (admin@darplus.tn)'),
+                            Text('demo_super_admin_label'.tr()),
                           ],
                         ),
                       ),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: {
                           'email': 'staff@darplus.tn',
                           'password': 'admin123',
@@ -1567,7 +1584,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Color(0xFF7C3AED),
                             ),
                             SizedBox(width: 8),
-                            Text('Admin (staff@darplus.tn)'),
+                            Text('demo_admin_label'.tr()),
                           ],
                         ),
                       ),
@@ -1607,7 +1624,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   const SizedBox(height: 22),
 
-                  // Title: Bon retour
                   Text(
                     'login_title'.tr(),
                     style: const TextStyle(
@@ -1621,7 +1637,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   const SizedBox(height: 8),
 
-                  // Subtitle
                   Text(
                     'login_subtitle'.tr(),
                     style: TextStyle(
@@ -1635,7 +1650,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
 
-            // 2. Form Body (exactly matches the image)
             Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
@@ -1662,7 +1676,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 8),
 
-                        // Input 1: Email
+                        // email
                         Container(
                           decoration: BoxDecoration(
                             color: cardBg,
@@ -1721,7 +1735,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 8),
 
-                        // Input 2: Mot de passe
+                        // mot de passe
                         Container(
                           decoration: BoxDecoration(
                             color: cardBg,
@@ -1783,7 +1797,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         const SizedBox(height: 12),
 
-                        // Bouton Mot de passe oublié ?
+                        // mot de passe oublié 
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
@@ -1810,7 +1824,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         const SizedBox(height: 22),
 
-                        // Action Button: Se connecter (matches user's screenshot)
+                      
                         SizedBox(
                           width: double.infinity,
                           height: 56,
@@ -1849,7 +1863,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 20),
 
                         if (!kIsWeb) ...[
-                          // Separator: -- ou --
                           Row(
                             children: [
                               Expanded(
@@ -1883,7 +1896,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         if (!kIsWeb) ...[
                           const SizedBox(height: 20),
 
-                          // Social Button: Continuer avec Google (matches user's screenshot)
                           Container(
                             width: double.infinity,
                             height: 54,
@@ -1967,7 +1979,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 32),
 
                         if (!kIsWeb) ...[
-                          // Footer Link: Pas encore de compte ? Créer un compte
+                          
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [

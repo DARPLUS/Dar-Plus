@@ -8,13 +8,9 @@ import '../services/firebase_service.dart';
 import 'booking_chat_screen.dart';
 import 'booking_detail_screen.dart';
 
-/// Boîte de réception du client : liste les professionnels contactés avec leur
-/// photo, leur nom, la dernière message et le statut de la demande.
 class ClientMessagesScreen extends StatelessWidget {
   const ClientMessagesScreen({super.key, this.embedded = false});
 
-  /// `true` lorsque l'écran est affiché comme onglet de la barre de
-  /// navigation : l'AppBar ne doit alors pas proposer de retour.
   final bool embedded;
 
   bool _chatAvailable(Map<String, dynamic> booking) {
@@ -28,8 +24,7 @@ class ClientMessagesScreen extends StatelessWidget {
     List<Map<String, dynamic>> bookings,
   ) {
     final grouped = <String, _ClientConversation>{};
-    // Les réservations arrivent déjà triées de la plus récente à la plus
-    // ancienne : le premier passage par un pro reste la conversation affichée.
+
     for (final booking in bookings) {
       final proId = booking['proId']?.toString().trim() ?? '';
       if (proId.isEmpty) continue;
@@ -232,7 +227,6 @@ class _ConversationTileState extends State<_ConversationTile> {
         setState(() => _professional = doc.data());
       }
     } catch (_) {
-      // Photo indisponible : l'avatar affichera l'initiale du professionnel.
     }
   }
 

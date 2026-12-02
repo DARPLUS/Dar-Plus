@@ -39,6 +39,40 @@ const callableOptions = {
   enforceAppCheck: process.env.FUNCTIONS_EMULATOR !== 'true',
 };
 
+/** Returns only aggregate counts safe to display before a user signs in. */
+export const getPublicAdminLandingMetrics = onCall(
+  callableOptions,
+  async () => {
+    const users = db.collection('users');
+    const [clients, professionals, availableProfessionals] = await Promise.all([
+      users
+        .where('role', '==', 'client')
+        .where('isActive', '==', true)
+        .count()
+        .get(),
+      users
+        .where('role', '==', 'professionnel')
+        .where('isApproved', '==', true)
+        .where('isActive', '==', true)
+        .count()
+        .get(),
+      users
+        .where('role', '==', 'professionnel')
+        .where('isApproved', '==', true)
+        .where('isActive', '==', true)
+        .where('available', '==', true)
+        .count()
+        .get(),
+    ]);
+
+    return {
+      activeClients: clients.data().count,
+      activeProfessionals: professionals.data().count,
+      availableProfessionals: availableProfessionals.data().count,
+    };
+  },
+);
+
 function escapeEmailHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
     '&': '&amp;',

@@ -57,6 +57,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
   int _supervisionSubTab = 0; // 0: Signalements, 1: Rapports, 2: Journaux
   int _selectedValidationTab = 0; // 0: À valider, 1: Validés, 2: Rejetés
   String _dashboardRange = '7 derniers jours';
+
+  String get _dashboardRangeLabel => switch (_dashboardRange) {
+    '30 derniers jours' => 'admin_period_30_days'.tr(),
+    '3 derniers mois' => 'admin_period_3_months'.tr(),
+    'Cette année' => 'admin_period_this_year'.tr(),
+    _ => 'admin_period_7_days'.tr(),
+  };
   String _reportRange = '30 derniers jours';
   int _settingsTabIndex = 0;
   late final TextEditingController _settingsNameController;
@@ -69,6 +76,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
   final TextEditingController _settingsConfirmPasswordController =
       TextEditingController();
   bool _settingsSaving = false;
+  bool _settingsPreferencesEdited = false;
   String _settingsLanguage = 'fr';
   ThemeMode _settingsThemeMode = ThemeMode.system;
   // User management tab filters
@@ -633,9 +641,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       if (_categoryNameExists(name)) {
                         setDialogState(() => isSaving = false);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Une catégorie porte déjà ce nom.'),
-                          ),
+                          SnackBar(content: Text('admin_category_duplicate'.tr())),
                         );
                         return;
                       }
@@ -652,8 +658,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           SnackBar(
                             content: Text(
                               ok
-                                  ? 'Catégorie "$name" enregistrée avec succès !'
-                                  : 'Erreur lors de l\'ajout de la catégorie',
+                                  ? 'admin_category_added'.tr(args: [name])
+                                  : 'admin_category_add_failed'.tr(),
                             ),
                             backgroundColor: ok
                                 ? const Color(0xFF0D544E)
@@ -2187,14 +2193,14 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Professionnel : ${app.fullName}'),
+                Text('admin_professional_name_value'.tr(args: [app.fullName])),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: reasonController,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Motif du refus',
-                    hintText: 'Expliquez la raison du refus...',
+                  decoration: InputDecoration(
+                    labelText: 'admin_rejection_reason'.tr(),
+                    hintText: 'admin_rejection_reason_hint'.tr(),
                     border: OutlineInputBorder(),
                     focusedBorder: OutlineInputBorder(
                       borderSide: BorderSide(
@@ -2204,7 +2210,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     ),
                   ),
                   validator: (value) => (value ?? '').trim().isEmpty
-                      ? 'Le motif est obligatoire.'
+                      ? 'admin_rejection_reason_required'.tr()
                       : null,
                 ),
               ],
@@ -2215,7 +2221,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               onPressed: isRejecting
                   ? null
                   : () => Navigator.pop(dialogContext),
-              child: const Text('Annuler'),
+              child: Text('cancel'.tr()),
             ),
             FilledButton(
               onPressed: isRejecting
@@ -2257,7 +2263,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Confirmer le refus'),
+                  : Text('admin_confirm_rejection'.tr()),
             ),
           ],
         ),
@@ -2371,7 +2377,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 _showEditClientDialog(user);
               },
               icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('Modifier les informations'),
+              label: Text('admin_edit_information'.tr()),
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF0D544E),
                 foregroundColor: Colors.white,
@@ -2387,7 +2393,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 _showEditUserRoleDialog(user);
               },
               icon: const Icon(Icons.manage_accounts_rounded, size: 16),
-              label: const Text('Modifier le rôle'),
+              label: Text('admin_edit_role'.tr()),
             ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -2429,32 +2435,31 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   TextFormField(
                     controller: nameController,
                     textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(labelText: 'Nom complet'),
+                    decoration: InputDecoration(labelText: 'fullname_label'.tr()),
                     validator: (value) => (value ?? '').trim().isEmpty
-                        ? 'Le nom est obligatoire.'
+                        ? 'name_required'.tr()
                         : null,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     initialValue: (user['email'] ?? '').toString(),
                     readOnly: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      helperText:
-                          'L’adresse email est gérée par Firebase Auth.',
+                    decoration: InputDecoration(
+                      labelText: 'email_label'.tr(),
+                      helperText: 'admin_email_managed_by_auth'.tr(),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: phoneController,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Téléphone'),
+                    decoration: InputDecoration(labelText: 'phone'.tr()),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: locationController,
-                    decoration: const InputDecoration(
-                      labelText: 'Ville / région',
+                    decoration: InputDecoration(
+                      labelText: 'admin_city_region'.tr(),
                     ),
                   ),
                 ],
@@ -2464,7 +2469,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           actions: [
             TextButton(
               onPressed: isSaving ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Annuler'),
+              child: Text('cancel'.tr()),
             ),
             FilledButton(
               onPressed: isSaving
@@ -2485,7 +2490,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text(
-                            success ? 'Profil client mis à jour.' : 'La modification a échoué. Vérifiez les droits et la connexion.',
+                            success ? 'admin_client_profile_updated'.tr() : 'admin_update_failed'.tr(args: ['']),
                           ),
                           backgroundColor: success
                               ? const Color(0xFF10B981)
@@ -2499,7 +2504,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Enregistrer'),
+                  : Text('save'.tr()),
             ),
           ],
         ),
@@ -2525,21 +2530,21 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          nextStatus ? 'Réactiver le compte ?' : 'Désactiver le compte ?',
+          nextStatus ? 'admin_reactivate_account_confirm'.tr() : 'admin_deactivate_account_confirm'.tr(),
         ),
         content: Text(
           nextStatus
-              ? 'Le compte de $name pourra de nouveau utiliser la plateforme.'
-              : 'Le compte de $name sera désactivé.',
+              ? 'admin_reactivate_account_body'.tr(args: [name])
+              : 'admin_deactivate_account_body'.tr(args: [name]),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Annuler'),
+            child: Text('cancel'.tr()),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(nextStatus ? 'Réactiver' : 'Désactiver'),
+            child: Text(nextStatus ? 'admin_reactivate'.tr() : 'admin_deactivate'.tr()),
           ),
         ],
       ),
@@ -2557,9 +2562,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         content: Text(
           success
               ? (nextStatus
-                    ? 'Compte client réactivé.'
-                    : 'Compte client désactivé.')
-              : 'Impossible de modifier le statut du compte.',
+                    ? 'admin_client_reactivated'.tr()
+                    : 'admin_client_deactivated'.tr())
+              : 'admin_status_update_failed'.tr(),
         ),
         backgroundColor: success ? const Color(0xFF10B981) : Colors.redAccent,
       ),
@@ -3072,8 +3077,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
-                    children: const [
-                      Text(
+                    children: [
+                      const Text(
                         'DAR PLUS',
                         style: TextStyle(
                           color: Colors.white,
@@ -3084,7 +3089,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       ),
                       SizedBox(height: 1),
                       Text(
-                        'ADMINISTRATION',
+                        'admin_brand_subtitle'.tr(),
                         style: TextStyle(
                           color: Color(0xFF94A3B8),
                           fontWeight: FontWeight.w600,
@@ -3097,10 +3102,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 10, 20, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
               child: Text(
-                'ESPACE DE GESTION',
+                'admin_space_label'.tr(),
                 style: TextStyle(
                   color: Color(0xFF64748B),
                   fontSize: 10,
@@ -3265,8 +3270,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         const SizedBox(height: 2),
                         Text(
                           isSuperAdmin
-                              ? 'Super administratrice'
-                              : 'Administrateur',
+                              ? 'admin_super_administrator'.tr()
+                              : 'admin_administrator'.tr(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -3298,17 +3303,17 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       }
                     },
                     itemBuilder: (ctx) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'profile',
                         child: Text(
-                          'Profil & Paramètres',
+                          'admin_profile_settings'.tr(),
                           style: TextStyle(color: Colors.white, fontSize: 13),
                         ),
                       ),
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'logout',
                         child: Text(
-                          'Se déconnecter',
+                          'admin_sign_out'.tr(),
                           style: TextStyle(
                             color: Color(0xFFEF4444),
                             fontSize: 13,
@@ -3339,6 +3344,17 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     'Rapports' => 'admin_analytics'.tr(),
     'Paramètres' => 'admin_settings'.tr(),
     _ => label,
+  };
+
+  String _localizedBookingStatus(String status) => switch (status
+      .toLowerCase()
+      .replaceAll(' ', '_')) {
+    'en_attente' || 'pending' || 'nouvelle' => 'tab_pending'.tr(),
+    'confirmee' || 'confirmée' || 'confirmed' => 'tab_confirmed'.tr(),
+    'terminee' || 'terminée' || 'completed' => 'tab_completed'.tr(),
+    'annulee' || 'annulée' || 'cancelled' || 'canceled' =>
+      'tab_cancelled'.tr(),
+    _ => status,
   };
 
   Widget _buildSidebarItem({
@@ -3468,7 +3484,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           filled: false,
                           isDense: true,
                           contentPadding: EdgeInsets.zero,
-                          hintText: 'Rechercher un client, un pro, une intervention...',
+                          hintText: 'admin_global_search_hint'.tr(),
                           hintStyle: TextStyle(
                             color: _textSecondary,
                             fontSize: 13,
@@ -3600,7 +3616,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           ),
                         ),
                         Text(
-                          isSuperAdmin ? 'Super admin' : 'Admin',
+                          isSuperAdmin
+                              ? 'admin_super_administrator'.tr()
+                              : 'admin_administrator'.tr(),
                           style: TextStyle(color: _textSecondary, fontSize: 10),
                         ),
                       ],
@@ -3728,8 +3746,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'DAR PLUS • CONSOLE ADMIN',
+              Text(
+                'admin_dashboard_brand'.tr(),
                 style: TextStyle(
                   color: Color(0xFF0D544E),
                   fontSize: 11,
@@ -3739,7 +3757,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Bonjour, $firstName',
+                'admin_welcome_name'.tr(args: [firstName]),
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
@@ -3749,7 +3767,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                "Voici ce qui se passe sur DAR PLUS aujourd'hui.",
+                'admin_dashboard_intro'.tr(),
                 style: TextStyle(fontSize: 13.5, color: _textSecondary),
               ),
             ],
@@ -3762,7 +3780,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             OutlinedButton.icon(
               onPressed: _showExportDialog,
               icon: const Icon(Icons.download_rounded, size: 17),
-              label: const Text('Exporter'),
+              label: Text('admin_export'.tr()),
               style: OutlinedButton.styleFrom(
                 foregroundColor: _textPrimary,
                 side: BorderSide(color: _borderColor),
@@ -3858,10 +3876,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
 
             final cards = [
               _buildKpiCard(
-                title: 'Clients',
+                title: 'admin_kpi_clients'.tr(),
                 value: clients.toString(),
                 trend: '',
-                subtitle: 'comptes clients',
+                subtitle: 'admin_kpi_client_accounts'.tr(),
                 icon: Icons.people_outline_rounded,
                 iconBg: const Color(0xFFEEF2FF),
                 iconColor: const Color(0xFF6366F1),
@@ -3873,20 +3891,20 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 },
               ),
               _buildKpiCard(
-                title: 'Professionnels',
+                title: 'admin_kpi_professionals'.tr(),
                 value: professionals.toString(),
                 trend: '',
-                subtitle: 'comptes approuvés',
+                subtitle: 'admin_kpi_approved_accounts'.tr(),
                 icon: Icons.work_outline_rounded,
                 iconBg: const Color(0xFFE6F4F1),
                 iconColor: const Color(0xFF0D544E),
                 onTap: () => setState(() => _currentBottomNavIndex = 2),
               ),
               _buildKpiCard(
-                title: 'Demandes en attente',
+                title: 'admin_kpi_pending_requests'.tr(),
                 value: pendingList.length.toString(),
-                trend: pendingList.isNotEmpty ? 'À traiter' : '',
-                subtitle: 'profils à examiner',
+                trend: pendingList.isNotEmpty ? 'admin_to_process'.tr() : '',
+                subtitle: 'admin_kpi_to_review'.tr(),
                 subtitleColor: pendingList.isNotEmpty
                     ? const Color(0xFFDE6D1B)
                     : null,
@@ -3896,20 +3914,20 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 onTap: () => setState(() => _currentBottomNavIndex = 2),
               ),
               _buildKpiCard(
-                title: 'Interventions',
+                title: 'admin_interventions'.tr(),
                 value: thisMonthBookings.toString(),
                 trend: '',
-                subtitle: 'ce mois-ci',
+                subtitle: 'admin_kpi_this_month'.tr(),
                 icon: Icons.calendar_today_outlined,
                 iconBg: const Color(0xFFFFF7ED),
                 iconColor: const Color(0xFFEA580C),
                 onTap: _showInterventionsOverviewDialog,
               ),
               _buildKpiCard(
-                title: "Chiffre d'affaires",
+                title: 'admin_kpi_revenue'.tr(),
                 value: '${revenue.toStringAsFixed(0)} TND',
                 trend: '',
-                subtitle: 'ce mois-ci',
+                subtitle: 'admin_kpi_this_month'.tr(),
                 icon: Icons.account_balance_wallet_outlined,
                 iconBg: const Color(0xFFFEF9C3),
                 iconColor: const Color(0xFFD97706),
@@ -4060,7 +4078,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Activité de la plateforme',
+                    'admin_platform_activity'.tr(),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -4069,7 +4087,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    'Interventions et revenus générés',
+                    'admin_jobs_revenue_chart_subtitle'.tr(),
                     style: TextStyle(fontSize: 12, color: _textSecondary),
                   ),
                 ],
@@ -4079,22 +4097,22 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 onSelected: (val) {
                   setState(() => _dashboardRange = val);
                 },
-                itemBuilder: (ctx) => const [
+                itemBuilder: (ctx) => [
                   PopupMenuItem(
                     value: '7 derniers jours',
-                    child: Text('7 derniers jours'),
+                    child: Text('admin_period_7_days'.tr()),
                   ),
                   PopupMenuItem(
                     value: '30 derniers jours',
-                    child: Text('30 derniers jours'),
+                    child: Text('admin_period_30_days'.tr()),
                   ),
                   PopupMenuItem(
                     value: '3 derniers mois',
-                    child: Text('3 derniers mois'),
+                    child: Text('admin_period_3_months'.tr()),
                   ),
                   PopupMenuItem(
                     value: 'Cette année',
-                    child: Text('Cette année'),
+                    child: Text('admin_period_this_year'.tr()),
                   ),
                 ],
                 child: Container(
@@ -4113,7 +4131,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        _dashboardRange,
+                        _dashboardRangeLabel,
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -4143,7 +4161,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   height: 190,
                   child: Center(
                     child: Text(
-                      'Impossible de charger les statistiques.',
+                    'admin_stats_load_error'.tr(),
                       style: TextStyle(color: _textSecondary),
                     ),
                   ),
@@ -4207,9 +4225,15 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _legendDot(const Color(0xFF0D544E), 'Montants payés'),
+              _legendDot(
+                const Color(0xFF0D544E),
+                'admin_paid_amounts'.tr(),
+              ),
               const SizedBox(width: 24),
-              _legendDot(const Color(0xFFDE6D1B), 'Interventions'),
+              _legendDot(
+                const Color(0xFFDE6D1B),
+                'admin_interventions'.tr(),
+              ),
             ],
           ),
         ],
@@ -4264,7 +4288,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         ),
       if (otherCount > 0)
         ServiceSlice(
-          label: 'Autres',
+          label: 'admin_other_services'.tr(),
           percentage: approvedPros.isEmpty
               ? 0
               : otherCount * 100 / approvedPros.length,
@@ -4296,7 +4320,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Répartition des services',
+                    'admin_service_distribution'.tr(),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -4305,7 +4329,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    'Sur les 30 derniers jours',
+                    'admin_last_30_days'.tr(),
                     style: TextStyle(fontSize: 12, color: _textSecondary),
                   ),
                 ],
@@ -4324,7 +4348,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 itemBuilder: (ctx) => [
                   PopupMenuItem(
                     value: 'details',
-                    child: Text('Voir les détails'),
+                    child: Text('admin_view_details'.tr()),
                   ),
                   PopupMenuItem(
                     value: 'export',
@@ -4402,8 +4426,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 11),
               ),
-              child: const Text(
-                'Voir le rapport détaillé',
+              child: Text(
+                'admin_view_detailed_report'.tr(),
                 style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
               ),
             ),
@@ -4470,7 +4494,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Activité récente',
+                    'admin_recent_activity'.tr(),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -4848,13 +4872,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           }
                         },
                         itemBuilder: (ctx) => [
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'view',
-                            child: Text('Voir toutes les interventions'),
+                            child: Text('admin_see_all_interventions'.tr()),
                           ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'details',
-                            child: Text('Détails de l\'intervention'),
+                            child: Text('admin_intervention_details'.tr()),
                           ),
                         ],
                       ),
@@ -4888,7 +4912,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Activité récente',
+                    'admin_recent_activity'.tr(),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -4897,14 +4921,14 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    'Demandes reçues récemment',
+                    'admin_latest_events'.tr(),
                     style: TextStyle(fontSize: 12, color: _textSecondary),
                   ),
                 ],
               ),
               TextButton(
                 onPressed: _showInterventionsOverviewDialog,
-                child: const Text('Tout voir'),
+                child: Text('admin_see_all'.tr()),
               ),
             ],
           ),
@@ -4919,7 +4943,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 return Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    'Impossible de charger l’activité.',
+                    'admin_activity_load_error'.tr(),
                     style: TextStyle(color: _textSecondary),
                   ),
                 );
@@ -4934,14 +4958,15 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 return Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    'Aucune activité récente.',
+                    'admin_activity_empty'.tr(),
                     style: TextStyle(color: _textSecondary),
                   ),
                 );
               return Column(
                 children: docs.map((doc) {
                   final booking = doc.data();
-                  final service = (booking['serviceType'] ?? 'Service')
+                  final service =
+                      (booking['serviceType'] ?? 'service_label'.tr())
                       .toString();
                   return Material(
                     color: Colors.transparent,
@@ -4964,7 +4989,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ),
                       ),
                       subtitle: Text(
-                        '${booking['clientName'] ?? 'Client'} · ${booking['proName'] ?? 'Professionnel'}',
+                        '${booking['clientName'] ?? 'role_client'.tr()} · ${booking['proName'] ?? 'role_pro'.tr()}',
                         style: TextStyle(fontSize: 11.5, color: _textSecondary),
                       ),
                       onTap: () => _showBookingOverviewDetails(doc.id, booking),
@@ -5001,7 +5026,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Dernières interventions',
+                'admin_recent_interventions'.tr(),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -5010,7 +5035,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               ),
               TextButton(
                 onPressed: _showInterventionsOverviewDialog,
-                child: const Text('Tout voir'),
+                child: Text('admin_see_all'.tr()),
               ),
             ],
           ),
@@ -5025,7 +5050,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 return Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    'Impossible de charger les interventions.',
+                    'admin_interventions_load_error'.tr(),
                     style: TextStyle(color: _textSecondary),
                   ),
                 );
@@ -5041,7 +5066,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 return Padding(
                   padding: const EdgeInsets.all(14),
                   child: Text(
-                    'Aucune intervention enregistrée pour le moment.',
+                    'admin_interventions_empty'.tr(),
                     style: TextStyle(color: _textSecondary),
                   ),
                 );
@@ -5052,11 +5077,12 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   final service =
                       (booking['serviceType'] ??
                               booking['serviceTitle'] ??
-                              'Service')
+                              'service_label'.tr())
                           .toString();
-                  final client = (booking['clientName'] ?? 'Client').toString();
-                  final pro = (booking['proName'] ?? 'Professionnel')
-                      .toString();
+                  final client =
+                      (booking['clientName'] ?? 'role_client'.tr()).toString();
+                  final pro =
+                      (booking['proName'] ?? 'role_pro'.tr()).toString();
                   final status = (booking['status'] ?? 'en_attente').toString();
                   final amount =
                       booking['paidAmount'] ??
@@ -5083,7 +5109,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ),
                       ),
                       subtitle: Text(
-                        '$client · $pro · $status',
+                        '$client · $pro · ${_localizedBookingStatus(status)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: _textSecondary, fontSize: 12),
@@ -5526,8 +5552,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'DAR PLUS · CONSOLE ADMIN',
+                    Text(
+                      'admin_dashboard_brand'.tr(),
                       style: TextStyle(
                         color: Color(0xFF0D756F),
                         fontSize: 10,
@@ -5555,7 +5581,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 OutlinedButton.icon(
                   onPressed: onExport,
                   icon: const Icon(Icons.download_rounded, size: 17),
-                  label: const Text('Exporter'),
+                  label: Text('admin_export'.tr()),
                 ),
                 const SizedBox(width: 10),
                 FilledButton.icon(
@@ -5579,7 +5605,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       OutlinedButton.icon(
                         onPressed: onExport,
                         icon: const Icon(Icons.download_rounded, size: 17),
-                        label: const Text('Exporter'),
+                        label: Text('admin_export'.tr()),
                       ),
                       FilledButton.icon(
                         onPressed: _showNewAdminActionDialog,
@@ -5653,9 +5679,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _adminPageHeading(
-                title: 'Interventions',
-                subtitle:
-                    'Suivez les réservations et leurs statuts en temps réel.',
+                title: 'admin_interventions'.tr(),
+                subtitle: 'admin_interventions_subtitle'.tr(),
                 icon: Icons.calendar_month_outlined,
                 onExport: _exportAdminBookings,
               ),
@@ -5675,9 +5700,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           SizedBox(
                             width: 340,
                             child: TextField(
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 prefixIcon: Icon(Icons.search_rounded),
-                                hintText: 'Rechercher dans cette liste...',
+                                hintText: 'admin_list_search_hint'.tr(),
                                 border: OutlineInputBorder(),
                                 focusedBorder: OutlineInputBorder(
                                   borderSide: BorderSide(
@@ -5703,11 +5728,12 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             ],
                             (v) => setState(() => _bookingStatusFilter = v!),
                             labels: {
-                              'en_attente': 'En attente',
-                              'acceptee': 'Acceptée',
-                              'confirmee': 'Confirmée',
-                              'terminee': 'Terminée',
-                              'annulee': 'Annulée',
+                              'Tous les statuts': 'admin_all_statuses'.tr(),
+                              'en_attente': 'payment_status_en_attente'.tr(),
+                              'acceptee': 'booking_status_accepted'.tr(),
+                              'confirmee': 'booking_status_confirmed'.tr(),
+                              'terminee': 'booking_status_completed'.tr(),
+                              'annulee': 'payment_status_annule'.tr(),
                             },
                           ),
                           const SizedBox(width: 10),
@@ -5754,14 +5780,14 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     else
                       _fullWidthAdminTable(
                         DataTable(
-                          columns: const [
-                            DataColumn(label: Text('RÉFÉRENCE')),
-                            DataColumn(label: Text('CLIENT')),
-                            DataColumn(label: Text('PROFESSIONNEL')),
-                            DataColumn(label: Text('SERVICE')),
-                            DataColumn(label: Text('DATE')),
-                            DataColumn(label: Text('MONTANT')),
-                            DataColumn(label: Text('STATUT')),
+                          columns: [
+                            DataColumn(label: Text('admin_col_reference'.tr().toUpperCase())),
+                            DataColumn(label: Text('admin_col_client'.tr().toUpperCase())),
+                            DataColumn(label: Text('admin_col_professional'.tr().toUpperCase())),
+                            DataColumn(label: Text('admin_col_service'.tr().toUpperCase())),
+                            DataColumn(label: Text('admin_col_date'.tr().toUpperCase())),
+                            DataColumn(label: Text('admin_col_amount'.tr().toUpperCase())),
+                            DataColumn(label: Text('admin_col_status'.tr().toUpperCase())),
                           ],
                           rows: visibleRows.map((doc) {
                             final b = doc.data();
@@ -5785,14 +5811,14 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                 ),
                                 DataCell(
                                   Text(
-                                    (b['clientName'] ?? 'Client').toString(),
+                                    (b['clientName'] ?? 'role_client'.tr()).toString(),
                                   ),
                                 ),
                                 DataCell(
                                   Text(
                                     (b['proName'] ??
                                             b['professionalName'] ??
-                                            'Non assigné')
+                                            'admin_unassigned'.tr())
                                         .toString(),
                                   ),
                                 ),
@@ -5800,7 +5826,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                   Text(
                                     (b['serviceTitle'] ??
                                             b['category'] ??
-                                            'Service')
+                                            'service'.tr())
                                         .toString(),
                                   ),
                                 ),
@@ -5810,7 +5836,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                         ? '—'
                                         : DateFormat(
                                             'dd MMM, HH:mm',
-                                            'fr',
+                                            context.locale.languageCode,
                                           ).format(date),
                                   ),
                                 ),
@@ -5840,7 +5866,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              '$count résultat${count > 1 ? 's' : ''}',
+                              'admin_results_count'.tr(args: ['$count']),
                               style: TextStyle(
                                 color: _textSecondary,
                                 fontSize: 11,
@@ -5911,12 +5937,41 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       child: DropdownButton<String>(
         value: values.contains(value) ? value : values.first,
         items: values
-            .map((v) => DropdownMenuItem(value: v, child: Text(labels[v] ?? v)))
+            .map((v) => DropdownMenuItem(
+                  value: v,
+                  child: Text(labels[v] ?? _localizedAdminFilterLabel(v)),
+                ))
             .toList(),
         onChanged: onChanged,
       ),
     ),
   );
+
+  String _localizedAdminFilterLabel(String value) => switch (value) {
+    'Tous les statuts' => 'admin_all_statuses'.tr(),
+    'Toutes les notes' => 'admin_all_ratings'.tr(),
+    'en_attente' || 'En attente' => 'payment_status_en_attente'.tr(),
+    'acceptee' || 'Acceptée' => 'booking_status_accepted'.tr(),
+    'confirmee' || 'Confirmée' => 'booking_status_confirmed'.tr(),
+    'terminee' || 'Terminée' => 'booking_status_completed'.tr(),
+    'annulee' || 'Annulée' || 'Annulé' => 'payment_status_annule'.tr(),
+    'succes' || 'Payé' || 'Payée' => 'payment_status_succes'.tr(),
+    'echec' || 'Échoué' || 'Échouée' => 'payment_status_echec'.tr(),
+    'Actif' => 'admin_status_active'.tr(),
+    'Inactif' => 'admin_status_inactive'.tr(),
+    'Planifié' => 'scheduled'.tr(),
+    'Expiré' => 'expired'.tr(),
+    'À examiner' => 'report_status_to_review'.tr(),
+    'En cours' => 'report_status_in_progress'.tr(),
+    'Résolu' => 'report_status_resolved'.tr(),
+    'Demandes à valider' => 'admin_validation_pending'.tr(),
+    'Approuvés' => 'admin_validation_approved'.tr(),
+    'Refusés' => 'admin_validation_rejected'.tr(),
+    'Toutes les demandes' => 'admin_validation_all'.tr(),
+    'Plus récents' => 'admin_sort_newest'.tr(),
+    'Plus anciens' => 'admin_sort_oldest'.tr(),
+    _ => value,
+  };
 
   Widget _adminTableToolbar({
     required Widget searchField,
@@ -5971,15 +6026,14 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         : status == 'acceptee' || status == 'confirmee'
         ? const Color(0xFF5967D9)
         : const Color(0xFFBA681B);
-    final label =
-        {
-          'en_attente': 'En attente',
-          'acceptee': 'Acceptée',
-          'confirmee': 'Confirmée',
-          'terminee': 'Terminée',
-          'annulee': 'Annulée',
-        }[status] ??
-        status;
+    final label = switch (status.toLowerCase()) {
+      'en_attente' || 'pending' => 'payment_status_en_attente'.tr(),
+      'acceptee' => 'booking_status_accepted'.tr(),
+      'confirmee' => 'booking_status_confirmed'.tr(),
+      'terminee' || 'completed' => 'booking_status_completed'.tr(),
+      'annulee' || 'cancelled' => 'payment_status_annule'.tr(),
+      _ => status,
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -6107,19 +6161,12 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             .take(pageSize)
             .toList();
         final successful = (snapshot.data ?? const <PaymentModel>[])
-            .where((p) => p.isSuccess && !p.isSandbox)
+            .where((p) => p.isSuccess)
             .toList();
         final total = successful.fold<double>(0, (s, p) => s + p.totalAmount);
         final commission = successful.fold<double>(
           0,
           (s, p) => s + p.commissionAmount,
-        );
-        final sandboxSuccessful = (snapshot.data ?? const <PaymentModel>[])
-            .where((p) => p.isSuccess && p.isSandbox)
-            .toList();
-        final sandboxTotal = sandboxSuccessful.fold<double>(
-          0,
-          (sum, payment) => sum + payment.totalAmount,
         );
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
@@ -6127,14 +6174,17 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _adminPageHeading(
-                title: 'Paiements & transactions',
-                subtitle:
-                    'Contrôlez les encaissements, commissions et versements.',
+                title: 'admin_payments_page_title'.tr(),
+                subtitle: 'admin_payments_page_subtitle'.tr(),
                 icon: Icons.credit_card_outlined,
                 onExport: _exportAdminPayments,
               ),
               if (snapshot.hasError)
-                Text('Chargement des paiements impossible : ${snapshot.error}')
+                Text(
+                  'admin_payment_load_error'.tr(
+                    args: ['${snapshot.error}'],
+                  ),
+                )
               else if (snapshot.connectionState == ConnectionState.waiting)
                 const Center(child: CircularProgressIndicator())
               else ...[
@@ -6148,27 +6198,21 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       runSpacing: 12,
                       children: [
                         _paymentStat(
-                          'Paiements réels confirmés',
+                          'payment_status_confirmed_title'.tr(),
                           '${successful.length}',
-                          'Hors simulations de test',
+                          'admin_records_saved'.tr(),
                           w,
                         ),
                         _paymentStat(
-                          'Montants payés',
+                          'admin_amounts_paid'.tr(),
                           '${total.toStringAsFixed(1)} TND',
-                          'Paiements réels confirmés',
+                          'payment_status_confirmed_title'.tr(),
                           w,
                         ),
                         _paymentStat(
-                          'Commissions comptabilisées',
+                          'admin_commissions_recorded'.tr(),
                           '${commission.toStringAsFixed(1)} TND',
-                          'Sur paiements confirmés',
-                          w,
-                        ),
-                        _paymentStat(
-                          'Paiements de test réussis',
-                          '${sandboxSuccessful.length}',
-                          '${sandboxTotal.toStringAsFixed(3)} TND simulés',
+                          'admin_on_confirmed_payments'.tr(),
                           w,
                         ),
                       ],
@@ -6189,12 +6233,12 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         padding: const EdgeInsets.all(16),
                         child: _adminTableToolbar(
                           searchField: TextField(
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.search),
-                              hintText: 'Rechercher une transaction...',
-                              border: OutlineInputBorder(),
+                            decoration: InputDecoration(
+                              prefixIcon: const Icon(Icons.search),
+                              hintText: 'admin_search_transaction_hint'.tr(),
+                              border: const OutlineInputBorder(),
                               focusedBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
+                                borderSide: const BorderSide(
                                   color: Color(0xFF0D756F),
                                   width: 2,
                                 ),
@@ -6219,11 +6263,12 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                 _paymentStatusFilter = v!;
                                 _paymentCurrentPage = 1;
                               }),
-                              labels: const {
-                                'succes': 'Confirmé',
-                                'en_attente': 'En attente',
-                                'echec': 'Échoué',
-                                'annule': 'Annulé',
+                              labels: {
+                                'Tous les statuts': 'admin_all_statuses'.tr(),
+                                'succes': 'payment_status_succes'.tr(),
+                                'en_attente': 'payment_status_en_attente'.tr(),
+                                'echec': 'payment_status_echec'.tr(),
+                                'annule': 'payment_status_annule'.tr(),
                               },
                             ),
                           ],
@@ -6233,21 +6278,21 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         Padding(
                           padding: const EdgeInsets.all(32),
                           child: Text(
-                            'Aucune transaction trouvée.',
+                            'admin_transactions_empty'.tr(),
                             style: TextStyle(color: _textSecondary),
                           ),
                         )
                       else
                         _fullWidthAdminTable(
                           DataTable(
-                            columns: const [
-                              DataColumn(label: Text('RÉFÉRENCE')),
-                              DataColumn(label: Text('UTILISATEUR')),
-                              DataColumn(label: Text('MÉTHODE')),
-                              DataColumn(label: Text('MONTANT')),
-                              DataColumn(label: Text('COMMISSION')),
-                              DataColumn(label: Text('DATE')),
-                              DataColumn(label: Text('STATUT')),
+                            columns: [
+                              DataColumn(label: Text('payment_reference_column'.tr())),
+                              DataColumn(label: Text('payment_user_column'.tr())),
+                              DataColumn(label: Text('payment_method_column'.tr())),
+                              DataColumn(label: Text('payment_amount_column'.tr())),
+                              DataColumn(label: Text('payment_commission_column'.tr())),
+                              DataColumn(label: Text('payment_date_column'.tr())),
+                              DataColumn(label: Text('status'.tr().toUpperCase())),
                             ],
                             rows: visiblePayments
                                 .map(
@@ -6255,11 +6300,12 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                     cells: [
                                       DataCell(
                                         Text(
-                                          '${p.transactionRef ?? (p.id.isEmpty ? '—' : p.id)}${p.isSandbox ? ' · TEST' : ''}',
+                                          p.transactionRef ??
+                                              (p.id.isEmpty ? '—' : p.id),
                                         ),
                                       ),
                                       DataCell(Text(p.clientName)),
-                                      DataCell(Text(p.paymentMethod)),
+                                      DataCell(Text(_paymentMethodLabel(p.paymentMethod))),
                                       DataCell(
                                         Text(
                                           '${p.totalAmount.toStringAsFixed(1)} TND',
@@ -6276,7 +6322,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                         Text(
                                           DateFormat(
                                             'dd MMM, HH:mm',
-                                            'fr',
+                                            context.locale.languageCode,
                                           ).format(p.createdAt),
                                         ),
                                       ),
@@ -6293,7 +6339,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              '${payments.length} transaction${payments.length > 1 ? 's' : ''}',
+                              'admin_transactions_count'.tr(
+                                args: ['${payments.length}'],
+                              ),
                               style: TextStyle(
                                 color: _textSecondary,
                                 fontSize: 11,
@@ -6387,11 +6435,26 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        p.status.labelFr,
+        _paymentStatusLabel(p.status),
         style: TextStyle(color: c, fontWeight: FontWeight.w700, fontSize: 11),
       ),
     );
   }
+
+  String _paymentStatusLabel(PaymentStatus status) => switch (status) {
+    PaymentStatus.success => 'payment_status_succes'.tr(),
+    PaymentStatus.pending => 'payment_status_en_attente'.tr(),
+    PaymentStatus.failed => 'payment_status_echec'.tr(),
+    PaymentStatus.cancelled => 'payment_status_annule'.tr(),
+  };
+
+  String _paymentMethodLabel(String method) => switch (method.toLowerCase()) {
+    'carte_bancaire' || 'card' || 'bank_card' => 'payment_method_card'.tr(),
+    'flouci' => 'payment_method_flouci'.tr(),
+    'konnect' => 'payment_method_konnect'.tr(),
+    'cash' || 'especes' || 'espèces' => 'payment_method_cash'.tr(),
+    _ => method,
+  };
 
   Future<void> _exportAdminPayments() async {
     try {
@@ -6420,7 +6483,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             p.totalAmount.toStringAsFixed(3),
             p.commissionAmount.toStringAsFixed(3),
             p.createdAt.toIso8601String(),
-            p.status.labelFr,
+            _paymentStatusLabel(p.status),
           ],
         ),
       ];
@@ -6447,9 +6510,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('admin_new_action'.tr()),
-        content: const Text(
-          'Choisissez la section à ouvrir pour effectuer une action administrative.',
-        ),
+        content: Text('admin_choose_action_section'.tr()),
         actions: [
           TextButton(
             onPressed: () {
@@ -6463,14 +6524,14 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               Navigator.pop(ctx);
               setState(() => _currentBottomNavIndex = 6);
             },
-            child: const Text('Consulter les interventions'),
+            child: Text('admin_open_interventions'.tr()),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(ctx);
               setState(() => _currentBottomNavIndex = 7);
             },
-            child: const Text('Consulter les paiements'),
+            child: Text('admin_open_payments'.tr()),
           ),
         ],
       ),
@@ -6624,8 +6685,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _adminPageHeading(
-                title: 'Avis clients',
-                subtitle: 'Modérez les retours et protégez la qualité de la communauté.',
+                title: 'admin_reviews_title'.tr(),
+                subtitle: 'admin_reviews_subtitle'.tr(),
                 icon: Icons.star_outline_rounded,
                 onExport: _exportAdminReviews,
               ),
@@ -6642,9 +6703,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       padding: const EdgeInsets.all(16),
                       child: _adminTableToolbar(
                         searchField: TextField(
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             prefixIcon: Icon(Icons.search_rounded),
-                            hintText: 'Rechercher dans cette liste...',
+                            hintText: 'admin_list_search_hint'.tr(),
                             border: OutlineInputBorder(),
                             focusedBorder: OutlineInputBorder(
                               borderSide: BorderSide(
@@ -6661,7 +6722,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         trailing: [
                           _filterDropdown(
                             _reviewRatingFilter,
-                            const ['Toutes les notes', '5', '4', '3', '2', '1'],
+                            ['Toutes les notes', '5', '4', '3', '2', '1'],
                             (v) => setState(() {
                               _reviewRatingFilter = v!;
                               _reviewCurrentPage = 1;
@@ -6713,13 +6774,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     else
                       _fullWidthAdminTable(
                         DataTable(
-                          columns: const [
-                            DataColumn(label: Text('AUTEUR')),
-                            DataColumn(label: Text('PROFESSIONNEL')),
-                            DataColumn(label: Text('NOTE')),
-                            DataColumn(label: Text('COMMENTAIRE')),
-                            DataColumn(label: Text('DATE')),
-                            DataColumn(label: Text('ACTION')),
+                          columns: [
+                            DataColumn(label: Text('admin_col_author'.tr())),
+                            DataColumn(label: Text('admin_col_professional'.tr().toUpperCase())),
+                            DataColumn(label: Text('admin_col_rating'.tr())),
+                            DataColumn(label: Text('admin_col_comment'.tr())),
+                            DataColumn(label: Text('admin_col_date'.tr().toUpperCase())),
+                            DataColumn(label: Text('admin_col_actions'.tr())),
                           ],
                           rows: visibleReviews.map((doc) {
                             final r = doc.data();
@@ -7282,8 +7343,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _adminPageHeading(
-              title: 'Coupons & promotions',
-              subtitle: 'Créez et pilotez les offres commerciales DAR PLUS.',
+              title: 'admin_promotions_title'.tr(),
+              subtitle: 'admin_promotions_subtitle'.tr(),
               icon: Icons.local_offer_outlined,
               onExport: _exportPromotions,
             ),
@@ -7300,9 +7361,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     padding: const EdgeInsets.all(16),
                     child: _adminTableToolbar(
                       searchField: TextField(
-                        decoration: const InputDecoration(
+                      decoration: InputDecoration(
                           prefixIcon: Icon(Icons.search_rounded),
-                          hintText: 'Rechercher dans cette liste...',
+                        hintText: 'admin_list_search_hint'.tr(),
                           border: OutlineInputBorder(),
                           focusedBorder: OutlineInputBorder(
                             borderSide: BorderSide(
@@ -7337,7 +7398,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             Icons.add_rounded,
                             color: Color(0xFF0D756F),
                           ),
-                          label: const Text('Créer une promotion'),
+                          label: Text('admin_create_promotion'.tr()),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: _textPrimary,
                             minimumSize: const Size(0, 48),
@@ -7384,13 +7445,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   else
                     _fullWidthAdminTable(
                       DataTable(
-                        columns: const [
-                          DataColumn(label: Text('CODE')),
-                          DataColumn(label: Text('RÉDUCTION')),
-                          DataColumn(label: Text('PÉRIODE DE VALIDITÉ')),
-                          DataColumn(label: Text('UTILISATION')),
-                          DataColumn(label: Text('STATUT')),
-                          DataColumn(label: Text('ACTIONS')),
+                        columns: [
+                          DataColumn(label: Text('admin_col_code'.tr())),
+                          DataColumn(label: Text('admin_col_discount'.tr())),
+                          DataColumn(label: Text('admin_col_validity_period'.tr())),
+                          DataColumn(label: Text('admin_col_usage'.tr())),
+                          DataColumn(label: Text('admin_col_status'.tr())),
+                          DataColumn(label: Text('admin_col_actions'.tr())),
                         ],
                         rows: visiblePromos.map((doc) {
                           final p = doc.data();
@@ -7446,7 +7507,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                     OutlinedButton(
                                       onPressed: () =>
                                           _showEditPromoDialog(doc.id, p),
-                                      child: const Text('Modifier'),
+                                      child: Text('edit'.tr()),
                                     ),
                                     const SizedBox(width: 6),
                                     OutlinedButton(
@@ -7460,7 +7521,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                           color: Color(0xFFF3B9C0),
                                         ),
                                       ),
-                                      child: const Text('Supprimer'),
+                                      child: Text('delete'.tr()),
                                     ),
                                   ],
                                 ),
@@ -7687,8 +7748,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Promotion modifiée.'),
+                            SnackBar(
+                              content: Text('admin_promotion_updated'.tr()),
                             ),
                           );
                         }
@@ -7697,7 +7758,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Modification impossible : $error'),
+                              content: Text('admin_update_failed'.tr(args: ['$error'])),
                             ),
                           );
                         }
@@ -7709,7 +7770,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Enregistrer'),
+                  : Text('save'.tr()),
             ),
           ],
         ),
@@ -7725,18 +7786,18 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('admin_delete_promotion_confirm'.tr()),
-        content: Text('Le code $code ne pourra plus être utilisé.'),
+        content: Text('admin_promo_delete_body'.tr(args: [code])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text('cancel'.tr()),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFB42335),
             ),
-            child: const Text('Supprimer'),
+            child: Text('delete'.tr()),
           ),
         ],
       ),
@@ -7750,7 +7811,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       if (mounted)
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Promotion supprimée.')));
+        ).showSnackBar(SnackBar(content: Text('admin_promotion_deleted'.tr())));
     } catch (e) {
       if (mounted)
         ScaffoldMessenger.of(
@@ -7765,7 +7826,11 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           (await FirebaseFirestore.instance.collection('promotions').get())
               .docs;
       final rows = <List<String>>[
-        ['Code', 'Description', 'Reduction', 'Type', 'Utilisations', 'Statut'],
+        [
+          'admin_col_code'.tr(), 'admin_col_description'.tr(),
+          'admin_col_discount'.tr(), 'admin_col_type'.tr(),
+          'admin_col_usage'.tr(), 'admin_col_status'.tr(),
+        ],
         ...docs.map((d) {
           final p = d.data();
           return [
@@ -7773,7 +7838,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             (p['description'] ?? '').toString(),
             (p['discount'] ?? '').toString(),
             (p['type'] ?? '').toString(),
-            (p['usageCount'] ?? p['usedCount'] ?? 'Non suivi').toString(),
+            (p['usageCount'] ?? p['usedCount'] ?? 'admin_not_tracked'.tr()).toString(),
             _promoStatus(p),
           ];
         }),
@@ -7786,7 +7851,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${docs.length} promotions copiées au format CSV.'),
+            content: Text('admin_promotions_copied_csv'.tr(args: ['${docs.length}'])),
           ),
         );
     } catch (e) {
@@ -7813,7 +7878,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             borderRadius: BorderRadius.circular(20),
           ),
           title: Text(
-            'Nouveau code promo',
+            'admin_new_promo_code'.tr(),
             style: TextStyle(color: _textPrimary, fontWeight: FontWeight.bold),
           ),
           content: SizedBox(
@@ -7829,8 +7894,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ? 'promo_code_invalid'.tr()
                         : null,
                     decoration: InputDecoration(
-                      labelText: 'Code promo',
-                      hintText: 'Ex: DARPLUS2026',
+                      labelText: 'admin_promo_code_label'.tr(),
+                      hintText: 'admin_promo_code_example'.tr(),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -7845,8 +7910,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ? 'promo_description_required'.tr()
                         : null,
                     decoration: InputDecoration(
-                      labelText: 'Description',
-                      hintText: 'Ex: 10% de réduction sur...',
+                      labelText: 'admin_description_label'.tr(),
+                      hintText: 'admin_promo_description_example'.tr(),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -7875,8 +7940,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             return null;
                           },
                           decoration: InputDecoration(
-                            labelText: 'Valeur',
-                            hintText: 'Ex: 10',
+                            labelText: 'admin_value_label'.tr(),
+                            hintText: 'admin_value_example'.tr(),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -7912,7 +7977,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           actions: [
             TextButton(
               onPressed: isCreating ? null : () => Navigator.pop(ctx),
-              child: const Text('Annuler'),
+              child: Text('cancel'.tr()),
             ),
             FilledButton(
               onPressed: isCreating
@@ -8337,8 +8402,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'DAR PLUS • CONSOLE ADMIN',
+                  Text(
+                  'admin_dashboard_brand'.tr(),
                               style: TextStyle(
                                 color: Color(0xFF0D544E),
                                 fontSize: 11,
@@ -8348,7 +8413,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Gestion des clients',
+                              'admin_manage_clients_title'.tr(),
                               style: TextStyle(
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
@@ -8358,7 +8423,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Consultez et gérez les comptes clients de la plateforme.',
+                              'admin_manage_clients_subtitle'.tr(),
                               style: TextStyle(
                                 fontSize: 13.5,
                                 color: _textSecondary,
@@ -8440,7 +8505,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                 Row(
                                   children: [
                                     Text(
-                                      'Liste • Clients',
+                                      'admin_clients_list_title'.tr(),
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
@@ -8451,7 +8516,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${clients.length} éléments affichés dans cette vue',
+                                  'admin_client_rows_count'.tr(args: ['${clients.length}']),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: _textSecondary,
@@ -8474,7 +8539,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                       prefixIcon: const Icon(
                                         Icons.search_rounded,
                                       ),
-                                      hintText: 'Rechercher un client...',
+                                      hintText: 'admin_search_client_hint'.tr(),
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(10),
                                       ),
@@ -8491,17 +8556,17 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                   onSelected: (val) =>
                                       setState(() => _clientFilterStatus = val),
                                   itemBuilder: (ctx) => [
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'tous',
-                                      child: Text('Tous les clients'),
+                                      child: Text('admin_all_clients'.tr()),
                                     ),
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'actif',
-                                      child: Text('Clients actifs'),
+                                      child: Text('admin_active_clients'.tr()),
                                     ),
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'suspendu',
-                                      child: Text('Clients suspendus'),
+                                      child: Text('admin_suspended_clients'.tr()),
                                     ),
                                   ],
                                   child: Container(
@@ -8525,7 +8590,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
-                                          'Filtres',
+                                          'admin_filters'.tr(),
                                           style: TextStyle(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w600,
@@ -8563,7 +8628,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                       SizedBox(
                                         width: 230 * clientColumnScale,
                                         child: Text(
-                                          'UTILISATEUR',
+                                          'user'.tr().toUpperCase(),
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -8574,7 +8639,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                       SizedBox(
                                         width: 150 * clientColumnScale,
                                         child: Text(
-                                          'TÉLÉPHONE',
+                                          'phone'.tr().toUpperCase(),
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -8585,7 +8650,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                       SizedBox(
                                         width: 130 * clientColumnScale,
                                         child: Text(
-                                          'RÔLE',
+                                          'role'.tr().toUpperCase(),
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -8596,7 +8661,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                       SizedBox(
                                         width: 130 * clientColumnScale,
                                         child: Text(
-                                          'STATUT',
+                                          'status'.tr().toUpperCase(),
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -8607,7 +8672,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                       SizedBox(
                                         width: 140 * clientColumnScale,
                                         child: Text(
-                                          'INSCRIPTION',
+                                          'registration'.tr().toUpperCase(),
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -8618,7 +8683,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                       SizedBox(
                                         width: 220 * clientColumnScale,
                                         child: Text(
-                                          'ACTIONS',
+                                          'actions'.tr().toUpperCase(),
                                           style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.bold,
@@ -8636,7 +8701,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                   Padding(
                                     padding: const EdgeInsets.all(24),
                                     child: Text(
-                                      'Aucun client ne correspond à ces filtres.',
+                                      'admin_no_clients_match'.tr(),
                                       style: TextStyle(
                                         color: _textSecondary,
                                         fontSize: 13,
@@ -8979,7 +9044,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Gestion des professionnels',
+                          'admin_manage_professionals_title'.tr(),
                           style: TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.w800,
@@ -8989,7 +9054,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Validez les profils et suivez les candidatures.',
+                          'admin_manage_professionals_subtitle'.tr(),
                           style: TextStyle(
                             fontSize: 13.5,
                             color: _textSecondary,
@@ -9032,7 +9097,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                               }),
                               decoration: InputDecoration(
                                 prefixIcon: const Icon(Icons.search_rounded),
-                                hintText: 'Rechercher un professionnel...',
+                                hintText: 'admin_search_professional_hint'.tr(),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
@@ -9046,9 +9111,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             child: DropdownButton<String>(
                               value: selectedServiceFilter,
                               items: [
-                                const DropdownMenuItem(
+                                DropdownMenuItem(
                                   value: 'Tous les métiers',
-                                  child: Text('Tous les métiers'),
+                                  child: Text('admin_all_professions'.tr()),
                                 ),
                                 ...allServices.map(
                                   (service) => DropdownMenuItem(
@@ -9094,25 +9159,25 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             },
                             labels: {
                               'Demandes à valider':
-                                  'À valider (${pendingList.length})',
+                                  'admin_validation_pending_count'.tr(args: ['${pendingList.length}']),
                               'Approuvés':
-                                  'Approuvés (${validatedList.length})',
-                              'Refusés': 'Refusés (${rejectedList.length})',
+                                  'admin_validation_approved_count'.tr(args: ['${validatedList.length}']),
+                              'Refusés': 'admin_validation_rejected_count'.tr(args: ['${rejectedList.length}']),
                               'Toutes les demandes':
-                                  'Toutes (${allList.length})',
+                                  'admin_validation_all_count'.tr(args: ['${allList.length}']),
                             },
                           );
                           final dateFilter = DropdownButtonHideUnderline(
                             child: DropdownButton<bool>(
                               value: _proNewestFirst,
-                              items: const [
+                              items: [
                                 DropdownMenuItem(
                                   value: true,
-                                  child: Text('Plus récents'),
+                                  child: Text('admin_sort_newest'.tr()),
                                 ),
                                 DropdownMenuItem(
                                   value: false,
-                                  child: Text('Plus anciens'),
+                                  child: Text('admin_sort_oldest'.tr()),
                                 ),
                               ],
                               onChanged: (value) {
@@ -9204,8 +9269,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                 padding: const EdgeInsets.all(32),
                                 child: Text(
                                   allList.isEmpty
-                                      ? 'Aucune candidature professionnelle enregistrée.'
-                                      : 'Aucune candidature ne correspond à ces filtres.',
+                                      ? 'admin_no_professional_applications'.tr()
+                                      : 'admin_no_applications_match'.tr(),
                                   style: TextStyle(color: _textSecondary),
                                 ),
                               )
@@ -9342,18 +9407,18 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                                 _showRejectProDialog(app);
                                             },
                                             itemBuilder: (_) => [
-                                              const PopupMenuItem(
+                                              PopupMenuItem(
                                                 value: 'examine',
                                                 child: ListTile(
                                                   leading: Icon(
                                                     Icons.visibility_outlined,
                                                   ),
-                                                  title: Text('Examiner'),
+                                                  title: Text('admin_examine'.tr()),
                                                   dense: true,
                                                 ),
                                               ),
                                               if (isPending) ...[
-                                                const PopupMenuItem(
+                                                PopupMenuItem(
                                                   value: 'approve',
                                                   child: ListTile(
                                                     leading: Icon(
@@ -9361,18 +9426,18 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                                           .check_circle_outline,
                                                       color: Color(0xFF0D544E),
                                                     ),
-                                                    title: Text('Approuver'),
+                                                    title: Text('admin_approve'.tr()),
                                                     dense: true,
                                                   ),
                                                 ),
-                                                const PopupMenuItem(
+                                                PopupMenuItem(
                                                   value: 'reject',
                                                   child: ListTile(
                                                     leading: Icon(
                                                       Icons.cancel_outlined,
                                                       color: Color(0xFFDC2626),
                                                     ),
-                                                    title: Text('Refuser'),
+                                                    title: Text('admin_reject'.tr()),
                                                     dense: true,
                                                   ),
                                                 ),
@@ -9399,7 +9464,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            '$firstResult–$lastResult sur $resultCount résultat${resultCount > 1 ? 's' : ''}',
+                            'admin_professionals_pagination'.tr(args: ['$firstResult', '$lastResult', '$resultCount']),
                             style: TextStyle(
                               color: _textSecondary,
                               fontSize: 12,
@@ -9655,14 +9720,14 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   ),
                   const SizedBox(height: 14),
                   _buildProfessionalInfoCard(
-                    title: 'Pièces justificatives',
+                    title: 'admin_supporting_documents'.tr(),
                     icon: Icons.folder_open_outlined,
-                    body: 'Aucun fichier joint à cette candidature. Le formulaire recueille le numéro CIN, mais ne demande pas de document à téléverser.',
+                    body: 'admin_no_supporting_documents'.tr(),
                   ),
                   if (app.notes?.trim().isNotEmpty == true) ...[
                     const SizedBox(height: 14),
                     _buildProfessionalInfoCard(
-                      title: 'Notes du candidat',
+                      title: 'admin_candidate_notes'.tr(),
                       icon: Icons.notes_rounded,
                       body: app.notes!.trim(),
                     ),
@@ -9670,7 +9735,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   if (app.rejectionReason?.trim().isNotEmpty == true) ...[
                     const SizedBox(height: 14),
                     _buildProfessionalInfoCard(
-                      title: 'Motif du refus',
+                      title: 'admin_rejection_reason'.tr(),
                       icon: Icons.info_outline_rounded,
                       body: app.rejectionReason!.trim(),
                     ),
@@ -9693,7 +9758,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         side: const BorderSide(color: Color(0xFFFECACA)),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      child: const Text('Refuser'),
+                      child: Text('admin_reject'.tr()),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -9707,7 +9772,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         backgroundColor: const Color(0xFF0D544E),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      child: const Text('Approuver'),
+                      child: Text('admin_approve'.tr()),
                     ),
                   ),
                 ],
@@ -9717,7 +9782,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 width: double.infinity,
                 child: OutlinedButton(
                   onPressed: () => Navigator.pop(panelContext),
-                  child: const Text('Fermer'),
+                  child: Text('close'.tr()),
                 ),
               ),
           ],
@@ -9955,8 +10020,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _adminPageHeading(
-            title: 'Catégories de services',
-            subtitle: 'Structurez le catalogue et contrôlez la disponibilité des services.',
+            title: 'admin_categories_title'.tr(),
+            subtitle: 'admin_categories_subtitle'.tr(),
             icon: Icons.layers_outlined,
             onExport: _exportCategories,
           ),
@@ -9978,7 +10043,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         child: TextField(
                           decoration: InputDecoration(
                             prefixIcon: const Icon(Icons.search_rounded),
-                            hintText: 'Rechercher dans cette liste...',
+                            hintText: 'admin_list_search_hint'.tr(),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -9997,7 +10062,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         child: FilledButton.icon(
                           onPressed: _showAddCategoryDialog,
                           icon: const Icon(Icons.add_rounded, size: 18),
-                          label: const Text('Ajouter une catégorie'),
+                          label: Text('admin_add_category'.tr()),
                           style: FilledButton.styleFrom(
                             backgroundColor: const Color(0xFF0D544E),
                             shape: RoundedRectangleBorder(
@@ -10034,8 +10099,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     padding: const EdgeInsets.all(32),
                     child: Text(
                       _adminCategories.isEmpty
-                          ? 'Aucune catégorie enregistrée.'
-                          : 'Aucune catégorie ne correspond à la recherche.',
+                          ? 'admin_categories_empty'.tr()
+                          : 'admin_categories_no_match'.tr(),
                       style: TextStyle(color: _textSecondary),
                     ),
                   )
@@ -10050,11 +10115,11 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           child: SizedBox(
                             width: tableWidth,
                             child: DataTable(
-                              columns: const [
-                                DataColumn(label: Text('CATÉGORIE')),
-                                DataColumn(label: Text('PROFESSIONNELS')),
-                                DataColumn(label: Text('STATUT')),
-                                DataColumn(label: Text('ACTIONS')),
+                              columns: [
+                                DataColumn(label: Text('admin_col_category'.tr())),
+                                DataColumn(label: Text('admin_col_professionals'.tr())),
+                                DataColumn(label: Text('admin_col_status'.tr())),
+                                DataColumn(label: Text('admin_col_actions'.tr())),
                               ],
                               rows: pageCategories.map((cat) {
                                 final name = (cat['name'] ?? 'Catégorie')
@@ -10273,7 +10338,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        active ? 'Actif' : 'Inactif',
+        active ? 'admin_status_active'.tr() : 'admin_status_inactive'.tr(),
         style: TextStyle(
           color: color,
           fontSize: 11,
@@ -10289,7 +10354,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
   ) async {
     if (!canManageCategories) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Action non autorisée.')));
+          .showSnackBar(SnackBar(content: Text('admin_action_forbidden'.tr())));
       return;
     }
     final ok = await FirebaseService().toggleCategoryStatus(
@@ -10299,14 +10364,14 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     if (!mounted) return;
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossible de modifier le statut.')),
+        SnackBar(content: Text('admin_status_update_failed'.tr())),
       );
       return;
     }
     setState(() => category['isActive'] = active);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Catégorie ${active ? 'activée' : 'désactivée'}.'),
+        content: Text(active ? 'admin_category_enabled'.tr() : 'admin_category_disabled'.tr()),
       ),
     );
   }
@@ -10318,18 +10383,18 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('admin_delete_category_confirm'.tr()),
-        content: Text('Voulez-vous vraiment supprimer « $name » ?'),
+        content: Text('admin_category_delete_body'.tr(args: [name])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text('cancel'.tr()),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFFB42335),
             ),
-            child: const Text('Supprimer'),
+            child: Text('delete'.tr()),
           ),
         ],
       ),
@@ -10338,10 +10403,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     if (_categoryProfessionalCount(name) > 0) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Cette catégorie est utilisée par des professionnels. Désactivez-la plutôt que de la supprimer.',
-            ),
+          SnackBar(
+            content: Text('admin_category_in_use'.tr()),
           ),
         );
       return;
@@ -10427,7 +10490,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Paramètres',
+                  'admin_settings'.tr(),
                   style: TextStyle(
                     color: _textPrimary,
                     fontSize: 28,
@@ -10436,7 +10499,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Configurez votre profil, vos préférences et les accès de la plateforme.',
+                  'admin_settings_subtitle'.tr(),
                   style: TextStyle(color: _textSecondary, fontSize: 13),
                 ),
               ],
@@ -10588,14 +10651,14 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      isSuperAdmin ? 'Super administratrice' : 'Administrateur',
+                      isSuperAdmin ? 'admin_super_administrator'.tr() : 'admin_administrator'.tr(),
                       style: TextStyle(color: _textSecondary, fontSize: 12),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed: _showAdminPhotoPickerSheet,
                       icon: const Icon(Icons.photo_camera_outlined, size: 16),
-                      label: const Text('Changer la photo'),
+                      label: Text('admin_change_photo'.tr()),
                     ),
                   ],
                 ),
@@ -10612,7 +10675,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       : constraints.maxWidth,
                   child: _settingsTextField(
                     _settingsNameController,
-                    'Nom complet',
+                    'fullname_label'.tr(),
                   ),
                 ),
                 SizedBox(
@@ -10621,7 +10684,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       : constraints.maxWidth,
                   child: _settingsTextField(
                     _settingsEmailController,
-                    'E-mail',
+                    'email_label'.tr(),
                     keyboardType: TextInputType.emailAddress,
                   ),
                 ),
@@ -10631,7 +10694,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       : constraints.maxWidth,
                   child: _settingsTextField(
                     _settingsPhoneController,
-                    'Téléphone',
+                    'phone'.tr(),
                     keyboardType: TextInputType.phone,
                   ),
                 ),
@@ -10649,7 +10712,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Enregistrer'),
+                      : Text('save'.tr()),
                 ),
                 OutlinedButton(
                   onPressed: _handleLogout,
@@ -10657,7 +10720,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     foregroundColor: const Color(0xFFB42335),
                     side: const BorderSide(color: Color(0xFFF3B7BD)),
                   ),
-                  child: const Text('Se déconnecter'),
+                  child: Text('admin_logout'.tr()),
                 ),
               ],
             ),
@@ -10695,7 +10758,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     final phone = _settingsPhoneController.text.trim();
     if (name.isEmpty || !email.contains('@')) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Vérifiez le nom et l’adresse e-mail.')),
+        SnackBar(content: Text('admin_profile_validation_error'.tr())),
       );
       return;
     }
@@ -10712,7 +10775,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         fullName: name,
         phone: phone,
       );
-      if (!saved) throw Exception('Enregistrement du profil impossible.');
+      if (!saved) throw Exception('admin_profile_save_failed'.tr());
       if (mounted) {
         setState(() {
           _currentAdminName = name;
@@ -10723,8 +10786,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           SnackBar(
             content: Text(
               emailChanged
-                  ? 'Profil enregistré. Confirmez la nouvelle adresse avec le lien envoyé par e-mail.'
-                  : 'Profil enregistré.',
+                  ? 'admin_profile_email_confirmation'.tr()
+                  : 'admin_profile_saved'.tr(),
             ),
           ),
         );
@@ -10741,8 +10804,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
 
   Widget _buildSettingsPreferences() {
     final theme = context.watch<ThemeProvider>().themeMode;
-    _settingsThemeMode = theme;
-    _settingsLanguage = context.locale.languageCode;
+    if (!_settingsPreferencesEdited) {
+      _settingsThemeMode = theme;
+      _settingsLanguage = context.locale.languageCode;
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -10757,13 +10822,22 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 borderSide: BorderSide(color: Color(0xFF0D756F), width: 2),
               ),
             ),
-            items: const [
-              DropdownMenuItem(value: 'fr', child: Text('Français')),
-              DropdownMenuItem(value: 'en', child: Text('English')),
-              DropdownMenuItem(value: 'ar', child: Text('العربية')),
+            items: [
+              DropdownMenuItem(value: 'fr', child: Text('language_french'.tr())),
+              DropdownMenuItem(value: 'en', child: Text('language_english'.tr())),
+              DropdownMenuItem(value: 'ar', child: Text('language_arabic_tunisian'.tr())),
             ],
-            onChanged: (value) {
-              if (value != null) setState(() => _settingsLanguage = value);
+            onChanged: (value) async {
+              if (value != null) {
+                setState(() {
+                  _settingsLanguage = value;
+                  _settingsPreferencesEdited = true;
+                });
+                await context.read<LocaleProvider>().setLocale(
+                  Locale(value),
+                  context,
+                );
+              }
             },
           ),
         ),
@@ -10779,16 +10853,21 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 borderSide: BorderSide(color: Color(0xFF0D756F), width: 2),
               ),
             ),
-            items: const [
-              DropdownMenuItem(value: ThemeMode.light, child: Text('Clair')),
-              DropdownMenuItem(value: ThemeMode.dark, child: Text('Sombre')),
+            items: [
+              DropdownMenuItem(value: ThemeMode.light, child: Text('theme_light'.tr())),
+              DropdownMenuItem(value: ThemeMode.dark, child: Text('theme_dark'.tr())),
               DropdownMenuItem(
                 value: ThemeMode.system,
-                child: Text('Selon l’appareil'),
+                child: Text('theme_system'.tr()),
               ),
             ],
             onChanged: (value) {
-              if (value != null) setState(() => _settingsThemeMode = value);
+              if (value != null) {
+                setState(() {
+                  _settingsThemeMode = value;
+                  _settingsPreferencesEdited = true;
+                });
+              }
             },
           ),
         ),
@@ -10802,10 +10881,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             await context.read<ThemeProvider>().setThemeMode(
               _settingsThemeMode,
             );
+            if (mounted) {
+              setState(() => _settingsPreferencesEdited = false);
+            }
             if (mounted)
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Préférences appliquées et enregistrées.'),
+                SnackBar(
+                  content: Text('admin_preferences_saved'.tr()),
                 ),
               );
           },
@@ -10824,7 +10906,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Modifier le mot de passe',
+              'admin_change_password'.tr(),
               style: TextStyle(
                 color: _textPrimary,
                 fontWeight: FontWeight.w800,
@@ -10834,19 +10916,19 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             const SizedBox(height: 16),
             _settingsTextField(
               _settingsCurrentPasswordController,
-              'Mot de passe actuel',
+              'admin_current_password'.tr(),
               obscure: true,
             ),
             const SizedBox(height: 12),
             _settingsTextField(
               _settingsNewPasswordController,
-              'Nouveau mot de passe',
+              'admin_new_password'.tr(),
               obscure: true,
             ),
             const SizedBox(height: 12),
             _settingsTextField(
               _settingsConfirmPasswordController,
-              'Confirmer le mot de passe',
+              'admin_confirm_password'.tr(),
               obscure: true,
             ),
             const SizedBox(height: 12),
@@ -10858,7 +10940,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       height: 16,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Mettre à jour'),
+                  : Text('update'.tr()),
             ),
           ],
         ),
@@ -10870,10 +10952,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     final next = _settingsNewPasswordController.text;
     if (next.length < 6 || next != _settingsConfirmPasswordController.text) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Vérifiez le nouveau mot de passe et sa confirmation (6 caractères minimum).',
-          ),
+        SnackBar(
+          content: Text('admin_password_validation_error'.tr()),
         ),
       );
       return;
@@ -10892,11 +10972,11 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       if (mounted)
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('Mot de passe modifié.')));
+        ).showSnackBar(SnackBar(content: Text('admin_password_changed'.tr())));
     } catch (error) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Modification impossible : $error')),
+          SnackBar(content: Text('admin_update_failed'.tr(args: ['$error']))),
         );
     } finally {
       if (mounted) setState(() => _settingsSaving = false);
@@ -10913,7 +10993,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Comptes administrateurs',
+                'admin_accounts_title'.tr(),
                   style: TextStyle(
                     color: _textPrimary,
                     fontSize: 16,
@@ -10922,7 +11002,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Accès réservé au super administrateur.',
+                  'admin_super_admin_access_only'.tr(),
                   style: TextStyle(color: _textSecondary, fontSize: 12),
                 ),
               ],
@@ -10931,7 +11011,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           FilledButton.icon(
             onPressed: _showNewAdminDialog,
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Créer un compte'),
+            label: Text('admin_create_account'.tr()),
           ),
         ],
       ),
@@ -10941,7 +11021,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         builder: (context, snapshot) {
           if (snapshot.hasError)
             return Text(
-              'Chargement des comptes impossible : ${snapshot.error}',
+              'admin_accounts_load_error'.tr(args: ['${snapshot.error}']),
             );
           if (!snapshot.hasData)
             return const Center(child: CircularProgressIndicator());
@@ -10966,7 +11046,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               padding: const EdgeInsets.all(24),
               child: Center(
                 child: Text(
-                  'Aucun compte administrateur.',
+                  'admin_no_admin_accounts'.tr(),
                   style: TextStyle(color: _textSecondary),
                 ),
               ),
@@ -11029,7 +11109,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           ),
                         ),
                         Text(
-                          active ? 'Actif' : 'Inactif',
+                          active ? 'admin_status_active'.tr() : 'admin_status_inactive'.tr(),
                           style: TextStyle(
                             color: statusColor,
                             fontSize: 12,
@@ -11039,8 +11119,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         const SizedBox(width: 8),
                         Tooltip(
                           message: active
-                              ? 'Désactiver le compte'
-                              : 'Activer le compte',
+                              ? 'admin_deactivate_account'.tr()
+                              : 'admin_activate_account'.tr(),
                           child: Transform.scale(
                             scale: 0.68,
                             child: Switch.adaptive(
@@ -11066,7 +11146,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ),
                         const SizedBox(width: 4),
                         IconButton(
-                          tooltip: 'Supprimer le compte administrateur',
+                          tooltip: 'admin_delete_account'.tr(),
                           visualDensity: VisualDensity.compact,
                           constraints: const BoxConstraints.tightFor(
                             width: 36,
@@ -11097,7 +11177,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      '$firstResult–$lastResult sur ${admins.length} compte${admins.length > 1 ? 's' : ''}',
+                      'admin_accounts_pagination'.tr(args: ['$firstResult', '$lastResult', '${admins.length}']),
                       style: TextStyle(color: _textSecondary, fontSize: 12),
                     ),
                     Row(
@@ -11164,7 +11244,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           final rawCreatedAt = admin['createdAt'];
           final createdAt = rawCreatedAt is Timestamp
               ? DateFormat('dd/MM/yyyy', 'fr').format(rawCreatedAt.toDate())
-              : 'Non renseignée';
+              : 'admin_not_provided'.tr();
           final Stream<QuerySnapshot<Map<String, dynamic>>>? historyStream =
               firebase_core.Firebase.apps.isEmpty
               ? null
@@ -11199,8 +11279,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     children: [
                       Text(
                         editing
-                            ? 'Modifier les informations'
-                            : 'Informations du compte',
+                            ? 'admin_edit_information'.tr()
+                            : 'admin_account_information'.tr(),
                         style: TextStyle(
                           color: _textPrimary,
                           fontWeight: FontWeight.w700,
@@ -11210,13 +11290,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       TextFormField(
                         controller: nameController,
                         readOnly: !editing,
-                        decoration: const InputDecoration(
-                          labelText: 'Nom complet',
+                        decoration: InputDecoration(
+                          labelText: 'fullname_label'.tr(),
                           prefixIcon: Icon(Icons.person_outline_rounded),
                         ),
                         validator: (value) =>
                             value == null || value.trim().isEmpty
-                            ? 'Le nom est obligatoire.'
+                            ? 'name_required'.tr()
                             : null,
                       ),
                       const SizedBox(height: 10),
@@ -11224,8 +11304,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         controller: phoneController,
                         readOnly: !editing,
                         keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Téléphone',
+                        decoration: InputDecoration(
+                          labelText: 'phone'.tr(),
                           prefixIcon: Icon(Icons.phone_outlined),
                         ),
                       ),
@@ -11234,20 +11314,20 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         controller: emailController,
                         readOnly: !editing,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Adresse e-mail',
+                        decoration: InputDecoration(
+                          labelText: 'email_label'.tr(),
                           prefixIcon: Icon(Icons.alternate_email_rounded),
                         ),
                         validator: (value) =>
                             value == null ||
                                 !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
                                     .hasMatch(value.trim())
-                            ? 'Adresse e-mail invalide.'
+                            ? 'email_invalid'.tr()
                             : null,
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Créé le : $createdAt',
+                        'admin_created_at'.tr(args: [createdAt]),
                         style: TextStyle(color: _textSecondary, fontSize: 12),
                       ),
                       const SizedBox(height: 18),
@@ -11260,7 +11340,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           ),
                           const SizedBox(width: 7),
                           Text(
-                            'Historique des actions',
+                            'admin_action_history'.tr(),
                             style: TextStyle(
                               color: _textPrimary,
                               fontWeight: FontWeight.w700,
@@ -11277,7 +11357,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             if (historyStream == null) {
                               return Center(
                                 child: Text(
-                                  'Historique non disponible en mode démo.',
+                                  'admin_history_demo_unavailable'.tr(),
                                   style: TextStyle(
                                     color: _textSecondary,
                                     fontSize: 12,
@@ -11288,7 +11368,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             if (snapshot.hasError) {
                               return Center(
                                 child: Text(
-                                  'Historique indisponible : ${snapshot.error}',
+                                  'admin_history_load_error'.tr(args: ['${snapshot.error}']),
                                   style: TextStyle(
                                     color: _textSecondary,
                                     fontSize: 12,
@@ -11320,7 +11400,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             if (events.isEmpty) {
                               return Center(
                                 child: Text(
-                                  'Aucune action enregistrée pour ce compte.',
+                                  'admin_no_account_actions'.tr(),
                                   style: TextStyle(
                                     color: _textSecondary,
                                     fontSize: 12,
@@ -11356,9 +11436,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                       final date = timestamp is Timestamp
                                           ? DateFormat(
                                               'dd/MM/yyyy HH:mm',
-                                              'fr',
+                                              context.locale.languageCode,
                                             ).format(timestamp.toDate())
-                                          : 'Date inconnue';
+                                          : 'admin_unknown_date'.tr();
                                       return ListTile(
                                         dense: true,
                                         minVerticalPadding: 4,
@@ -11373,7 +11453,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                           size: 19,
                                         ),
                                         title: Text(
-                                          (event['action'] ?? 'Action')
+                                          (event['action'] ?? 'admin_action'.tr())
                                               .toString(),
                                           style: TextStyle(
                                             color: _textPrimary,
@@ -11382,7 +11462,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                           ),
                                         ),
                                         subtitle: Text(
-                                          '$date · ${(event['actorEmail'] ?? 'Utilisateur').toString()}\n${(event['details'] ?? '').toString()}',
+                                          '$date · ${(event['actorEmail'] ?? 'admin_user'.tr()).toString()}\n${(event['details'] ?? '').toString()}',
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
@@ -11447,7 +11527,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 onPressed: saving
                     ? null
                     : () => Navigator.pop(dialogContext, false),
-                child: Text(editing ? 'Annuler' : 'Fermer'),
+                child: Text(editing ? 'cancel'.tr() : 'close'.tr()),
               ),
               if (editing)
                 FilledButton(
@@ -11469,10 +11549,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           } else {
                             setDialogState(() => saving = false);
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Impossible d’enregistrer les modifications. Vérifie que la fonction Firebase updateManagedAdminProfile est déployée.',
-                                ),
+                              SnackBar(
+                                content: Text('admin_managed_profile_function_error'.tr()),
                               ),
                             );
                           }
@@ -11483,13 +11561,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Enregistrer'),
+                      : Text('save'.tr()),
                 )
               else
                 OutlinedButton.icon(
                   onPressed: () => setDialogState(() => editing = true),
                   icon: const Icon(Icons.edit_outlined, size: 17),
-                  label: const Text('Modifier'),
+                  label: Text('edit'.tr()),
                 ),
             ],
           );
@@ -11501,9 +11579,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     emailController.dispose();
     if (updated == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Informations de l’administrateur mises à jour.'),
-        ),
+        SnackBar(content: Text('admin_managed_profile_updated'.tr())),
       );
     }
   }
@@ -11579,7 +11655,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Supprimer cet administrateur ?',
+                        'admin_delete_admin_confirm'.tr(),
                         style: TextStyle(
                           color: _textPrimary,
                           fontSize: 17,
@@ -11591,7 +11667,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Le compte de $name sera supprimé définitivement.',
+                  'admin_delete_admin_body'.tr(args: [name]),
                   style: TextStyle(color: _textSecondary, fontSize: 13),
                 ),
                 const SizedBox(height: 4),
@@ -11607,7 +11683,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   children: [
                     TextButton(
                       onPressed: () => Navigator.pop(dialogContext, false),
-                      child: const Text('Annuler'),
+                      child: Text('cancel'.tr()),
                     ),
                     const SizedBox(width: 8),
                     FilledButton.icon(
@@ -11620,7 +11696,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         ),
                       ),
                       icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                      label: const Text('Supprimer'),
+                      label: Text('delete'.tr()),
                     ),
                   ],
                 ),
@@ -11703,7 +11779,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Configuration de la plateforme',
+                'admin_platform_configuration'.tr(),
                 style: TextStyle(
                   color: _textPrimary,
                   fontSize: 16,
@@ -11716,24 +11792,24 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 child: Column(
                   children: [
                     settingSwitch(
-                      'Validation manuelle des professionnels',
-                      'Les nouveaux profils professionnels attendent une validation administrative.',
+                      'admin_manual_pro_approval'.tr(),
+                      'admin_manual_pro_approval_help'.tr(),
                       manualApproval,
                       (v) {
                         if (v != null) setPanelState(() => manualApproval = v);
                       },
                     ),
                     settingSwitch(
-                      'Mode maintenance',
-                      'Bloquez temporairement l’accès aux fonctions de la plateforme.',
+                      'admin_maintenance_mode'.tr(),
+                      'admin_maintenance_mode_help'.tr(),
                       maintenance,
                       (v) {
                         if (v != null) setPanelState(() => maintenance = v);
                       },
                     ),
                     settingSwitch(
-                      'Notifications opérationnelles',
-                      'Autorisez les notifications liées aux opérations de la plateforme.',
+                      'admin_operational_notifications'.tr(),
+                      'admin_operational_notifications_help'.tr(),
                       operationalNotifications,
                       (v) {
                         if (v != null) {
@@ -11810,11 +11886,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       return InkWell(
         onTap: () async {
           final newLoc = Locale(code);
-          await context.setLocale(newLoc);
           if (context.mounted) {
-            try {
-              context.read<LocaleProvider>().setLocale(newLoc);
-            } catch (_) {}
+            await context.read<LocaleProvider>().setLocale(newLoc, context);
           }
           if (ctx.mounted) Navigator.pop(ctx);
         },
@@ -11866,7 +11939,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           children: [
             buildLangTile(ctx, 'fr', 'Français'),
             buildLangTile(ctx, 'en', 'English'),
-            buildLangTile(ctx, 'ar', 'العربية'),
+            buildLangTile(ctx, 'ar', 'العربية التونسية'),
           ],
         ),
       ),
@@ -11887,8 +11960,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     }) {
       final isSelected = themeProvider.themeMode == mode;
       return InkWell(
-        onTap: () {
-          themeProvider.setThemeMode(mode);
+        onTap: () async {
+          await themeProvider.setThemeMode(mode);
           Navigator.pop(ctx);
         },
         borderRadius: BorderRadius.circular(14),
@@ -11995,16 +12068,15 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
         children: [
           if (_supervisionSubTab == 0) ...[
             _adminPageHeading(
-              title: 'Centre de signalements',
-              subtitle: 'Traitez en priorité les incidents remontés par les utilisateurs.',
+              title: 'admin_reports_center_title'.tr(),
+              subtitle: 'admin_reports_center_subtitle'.tr(),
               icon: Icons.flag_outlined,
               onExport: _exportReports,
             ),
           ] else if (_supervisionSubTab == 1)
             _adminPageHeading(
-              title: 'Rapports & analyses',
-              subtitle:
-                  'Analysez les interventions et les paiements enregistrés.',
+              title: 'admin_analytics_title'.tr(),
+              subtitle: 'admin_analytics_subtitle'.tr(),
               icon: Icons.show_chart_rounded,
               onExport: _exportAnalytics,
             )
@@ -12012,7 +12084,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 18),
               child: Text(
-                'Sécurité & Journaux',
+                'admin_security_logs_title'.tr(),
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
@@ -12031,9 +12103,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildSubTabButton('Signalements', 0),
-                _buildSubTabButton('Rapports', 1),
-                _buildSubTabButton('Journaux de sécurité', 2),
+                _buildSubTabButton('admin_reports'.tr(), 0),
+                _buildSubTabButton('admin_analytics'.tr(), 1),
+                _buildSubTabButton('admin_security_logs'.tr(), 2),
               ],
             ),
           ),
@@ -12184,39 +12256,39 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             columns;
                         final metrics = [
                           (
-                            'Interventions',
+                            'admin_interventions'.tr(),
                             '${bookings.length}',
-                            'Sur la période sélectionnée',
+                            'admin_selected_period'.tr(),
                             Icons.calendar_month_outlined,
                           ),
                           (
-                            'Taux de réalisation',
+                            'admin_completion_rate'.tr(),
                             '${bookings.isEmpty ? 0 : (completed * 100 / bookings.length).round()} %',
-                            '$completed interventions terminées',
+                            'admin_completed_interventions_count'.tr(args: ['$completed']),
                             Icons.task_alt_rounded,
                           ),
                           (
-                            'Panier moyen',
+                            'admin_average_basket'.tr(),
                             '${averageTicket.toStringAsFixed(2)} TND',
-                            '${paid.length} paiements confirmés',
+                            'admin_confirmed_payments_count'.tr(args: ['${paid.length}']),
                             Icons.payments_outlined,
                           ),
                           (
-                            'Montant encaissé',
+                            'admin_amount_collected'.tr(),
                             '${revenue.toStringAsFixed(2)} TND',
-                            'Paiements confirmés',
+                            'payment_status_confirmed_title'.tr(),
                             Icons.account_balance_wallet_outlined,
                           ),
                           (
-                            'Commissions',
+                            'admin_commissions'.tr(),
                             '${commissions.toStringAsFixed(2)} TND',
-                            'Commissions des paiements confirmés',
+                            'admin_confirmed_payment_commissions'.tr(),
                             Icons.account_balance_outlined,
                           ),
                           (
-                            'Paiements en attente',
+                            'admin_pending_payments'.tr(),
                             '$pendingPayments',
-                            'Sur la période sélectionnée',
+                            'admin_selected_period'.tr(),
                             Icons.hourglass_bottom_rounded,
                           ),
                         ];
@@ -12386,7 +12458,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             'Paiement',
             p.id,
             p.clientName,
-            p.status.labelFr,
+            _paymentStatusLabel(p.status),
             p.totalAmount.toStringAsFixed(2),
             p.createdAt.toIso8601String(),
           ];
@@ -12455,9 +12527,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               padding: const EdgeInsets.all(14),
               child: _adminTableToolbar(
                 searchField: TextField(
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     prefixIcon: Icon(Icons.search_rounded),
-                    hintText: 'Rechercher dans cette liste...',
+                    hintText: 'admin_list_search_hint'.tr(),
                     border: OutlineInputBorder(),
                     focusedBorder: OutlineInputBorder(
                       borderSide: BorderSide(
@@ -12519,14 +12591,14 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             else
               _fullWidthAdminTable(
                 DataTable(
-                  columns: const [
-                    DataColumn(label: Text('RÉFÉRENCE')),
-                    DataColumn(label: Text('MOTIF')),
-                    DataColumn(label: Text('PERSONNE CONCERNÉE')),
-                    DataColumn(label: Text('AUTEUR')),
-                    DataColumn(label: Text('DATE')),
-                    DataColumn(label: Text('STATUT')),
-                    DataColumn(label: Text('ACTIONS')),
+              columns: [
+                DataColumn(label: Text('admin_col_reference'.tr())),
+                DataColumn(label: Text('admin_col_reason'.tr())),
+                DataColumn(label: Text('admin_col_reported_person'.tr())),
+                DataColumn(label: Text('admin_col_author'.tr())),
+                DataColumn(label: Text('admin_col_date'.tr())),
+                DataColumn(label: Text('admin_col_status'.tr())),
+                DataColumn(label: Text('admin_col_actions'.tr())),
                   ],
                   rows: visibleReports.map((doc) {
                     final r = doc.data();
@@ -12700,18 +12772,18 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.flag_outlined, color: Color(0xFF0D756F)),
         title: Text('admin_resolve_report_confirm'.tr()),
-        content: const Text('Cette action clôturera ce dossier.'),
+        content: Text('admin_resolve_report_body'.tr()),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+            child: Text('cancel'.tr()),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: FilledButton.styleFrom(
               backgroundColor: const Color(0xFF0D544E),
             ),
-            child: const Text('Confirmer'),
+            child: Text('confirm'.tr()),
           ),
         ],
       ),
@@ -12739,13 +12811,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       }
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Signalement marqué comme résolu.')),
+          SnackBar(content: Text('admin_report_resolved'.tr())),
         );
     } catch (error) {
       if (mounted)
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Impossible de résoudre le signalement : $error'),
+            content: Text('admin_resolve_report_failed'.tr(args: ['$error'])),
           ),
         );
     }

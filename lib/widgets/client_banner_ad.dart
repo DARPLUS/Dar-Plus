@@ -19,6 +19,12 @@ class _ClientBannerAdState extends State<ClientBannerAd> {
   @override
   void initState() {
     super.initState();
+    unawaited(_initializeAndLoadBanner());
+  }
+
+  Future<void> _initializeAndLoadBanner() async {
+    await AdsService.initialize();
+    if (!mounted) return;
     final adUnitId = AdsService.bannerAdUnitId;
     if (adUnitId == null) return;
 

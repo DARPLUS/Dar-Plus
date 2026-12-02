@@ -177,6 +177,24 @@ class _ProfessionalEarningsScreenState
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
             children: [
+              if (successful.any((payment) => payment.isSandbox)) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    'pro_earnings_sandbox_notice'.tr(),
+                    style: const TextStyle(
+                      color: Color(0xFF9A6700),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
               _buildBalanceCard(
                 net: net,
                 gross: gross,

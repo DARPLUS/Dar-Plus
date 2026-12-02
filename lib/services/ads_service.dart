@@ -39,10 +39,14 @@ class AdsService {
   static bool _isInitialized = false;
   static bool _isLoadingInterstitial = false;
   static InterstitialAd? _interstitialAd;
+  static Future<void>? _initialization;
 
-  static Future<void> initialize() async {
-    if (!isSupported) return;
+  static Future<void> initialize() {
+    if (!isSupported) return Future<void>.value();
+    return _initialization ??= _initialize();
+  }
 
+  static Future<void> _initialize() async {
     try {
       await MobileAds.instance.initialize();
       _isInitialized = true;

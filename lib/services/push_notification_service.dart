@@ -10,7 +10,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../core/routing/app_routes.dart';
 
-/// Handler pour les messages FCM reçus en arrière-plan / app terminée.
+/// Handler pour les messages FCM reçus en arrière-plan / app terminée
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
@@ -111,7 +111,6 @@ class PushNotificationService {
       }
     } catch (error, stackTrace) {
       // Notifications are optional: a missing service worker or offline
-      // Firebase endpoint must not prevent the rest of the app from working.
       _initialized = false;
       debugPrint('Unable to initialize push notifications: $error');
       debugPrintStack(stackTrace: stackTrace);

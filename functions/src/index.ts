@@ -11,7 +11,10 @@ import {
   onCall,
 } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions';
-import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import {
+  onDocumentCreated,
+  onDocumentUpdated,
+} from 'firebase-functions/v2/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import {
   canCancelPayment,
@@ -891,6 +894,134 @@ export const onBookingCreated = onDocumentCreated(
   },
 );
 
+// Une réservation terminée confirme le règlement. Si aucun paiement en ligne
+// n'existe déjà, enregistrer le règlement en espèces une seule fois.
+export const onBookingCompleted = onDocumentUpdated(
+  { document: 'bookings/{bookingId}', retry: true },
+  async (event) => {
+    const before = event.data?.before.data();
+    const after = event.data?.after.data();
+    if (!before || !after || before.status === 'terminee' || after.status !== 'terminee') {
+      return;
+    }
+
+    const bookingId = event.params.bookingId;
+    const bookingRef = db.collection('bookings').doc(bookingId);
+    const paymentRef = db.collection('payments').doc(`pay_booking_${bookingId}`);
+    const commissionRef = db.collection('platform_commissions').doc(paymentRef.id);
+    const notificationRef = db.collection('notifications').doc();
+
+    await db.runTransaction(async (transaction) => {
+      const [bookingSnapshot, existingPayment, paymentSnapshot, settingsSnapshot] =
+        await Promise.all([
+          transaction.get(bookingRef),
+          transaction.get(
+            db.collection('payments').where('bookingId', '==', bookingId),
+          ),
+          transaction.get(paymentRef),
+          transaction.get(db.collection('platform_settings').doc('commission')),
+        ]);
+      if (!bookingSnapshot.exists || bookingSnapshot.data()?.status !== 'terminee') return;
+      if (paymentSnapshot.exists) return;
+
+      const onlinePaymentConfirmed = existingPayment.docs.some((payment) =>
+        ['succes', 'success', 'paid', 'paye', 'confirmed', 'succeeded'].includes(
+          String(payment.data().status ?? payment.data().paymentStatus ?? '').toLowerCase(),
+        ),
+      );
+      const now = Timestamp.now();
+      if (onlinePaymentConfirmed) {
+        transaction.update(bookingRef, { completedAt: now });
+        return;
+      }
+
+      const booking = bookingSnapshot.data()!;
+      const grossAmount = parseBookingAmount(booking.baseAmount ?? booking.price);
+      const settings = settingsSnapshot.data() ?? defaultCommissionSettings;
+      const percentage = validateCommissionPercentage(
+        settings.commissionPercentage ?? defaultCommissionSettings.commissionPercentage,
+      );
+      const commission = calculateCommission(
+        grossAmount,
+        percentage,
+        settings.isActive !== false,
+      );
+      const feeAmount = 2.5;
+      const proId = String(booking.proId ?? '');
+      const paymentMethod = 'cash';
+
+      transaction.create(paymentRef, {
+        id: paymentRef.id,
+        bookingId,
+        clientId: String(booking.clientId ?? ''),
+        clientName: String(booking.clientName ?? 'Client'),
+        clientEmail: String(booking.clientEmail ?? ''),
+        proId,
+        proName: String(booking.proName ?? 'Professionnel'),
+        serviceType: String(booking.serviceType ?? 'Service'),
+        baseAmount: grossAmount,
+        grossAmount,
+        feeAmount,
+        discountAmount: 0,
+        totalAmount: roundTnd(grossAmount + feeAmount),
+        commissionPercentage: commission.commissionPercentage,
+        commissionAmount: commission.commissionAmount,
+        professionalNetAmount: commission.professionalNetAmount,
+        currency: 'TND',
+        status: 'succes',
+        paymentStatus: 'confirmed',
+        paymentMethod,
+        paymentProvider: 'cash_completion',
+        transactionRef: `CASH-${bookingId}`,
+        transactionReference: `CASH-${bookingId}`,
+        isSandbox: false,
+        isSubscription: false,
+        createdAt: now,
+        updatedAt: now,
+        confirmedAt: now,
+      });
+      transaction.create(commissionRef, {
+        paymentId: paymentRef.id,
+        bookingId,
+        professionalId: proId,
+        grossAmount,
+        commissionPercentage: commission.commissionPercentage,
+        commissionAmount: commission.commissionAmount,
+        professionalNetAmount: commission.professionalNetAmount,
+        currency: 'TND',
+        status: 'confirmed',
+        isSandbox: false,
+        createdAt: now,
+      });
+      transaction.update(bookingRef, {
+        completedAt: now,
+        paymentStatus: 'paye',
+        paymentId: paymentRef.id,
+        paidAmount: roundTnd(grossAmount + feeAmount),
+        commissionPercentage: commission.commissionPercentage,
+        commissionAmount: commission.commissionAmount,
+        professionalNetAmount: commission.professionalNetAmount,
+        paidAt: now,
+      });
+      if (proId) {
+        transaction.create(notificationRef, {
+          recipientId: proId,
+          type: 'payment_received',
+          title: 'Revenu confirmé',
+          body: `Intervention terminée : ${commission.professionalNetAmount.toFixed(3)} TND ajoutés à vos revenus.`,
+          paymentId: paymentRef.id,
+          bookingId,
+          serviceType: String(booking.serviceType ?? 'Service'),
+          professionalNetAmount: commission.professionalNetAmount,
+          paymentMethod,
+          isRead: false,
+          createdAt: now,
+        });
+      }
+    });
+  },
+);
+
 // Notification push haute priorite pour un appel entrant (reveille l'application).
 export const onCallCreated = onDocumentCreated(
   'calls/{callId}',
@@ -934,6 +1065,7 @@ export const onPaymentCreated = onDocumentCreated(
     if (!data) return;
     const gross = data.grossAmount ?? data.amount ?? 0;
     const clientName = (data.clientName as string) ?? 'Un client';
+    const isCashCompletion = data.paymentProvider === 'cash_completion';
 
     // Notifier le professionnel concerné par la prestation payée.
     const professionalId = data.proId as string | undefined;
@@ -945,7 +1077,9 @@ export const onPaymentCreated = onDocumentCreated(
           token: professionalToken,
           notification: {
             title: 'Paiement reçu',
-            body: `${clientName} a payé ${gross} TND pour ${String(data.serviceType ?? 'votre prestation')}.`,
+            body: isCashCompletion
+              ? `Intervention terminée : ${data.professionalNetAmount ?? gross} TND ajoutés à vos revenus.`
+              : `${clientName} a payé ${gross} TND pour ${String(data.serviceType ?? 'votre prestation')}.`,
           },
           data: {
             type: 'payment_received',
@@ -968,8 +1102,10 @@ export const onPaymentCreated = onDocumentCreated(
     await getMessaging().sendEachForMulticast({
       tokens,
       notification: {
-        title: 'Nouveau paiement en ligne',
-        body: `${clientName} a paye ${gross} TND.`,
+        title: isCashCompletion ? 'Revenu confirmé à la clôture' : 'Nouveau paiement en ligne',
+        body: isCashCompletion
+          ? `Paiement en espèces enregistré pour ${gross} TND.`
+          : `${clientName} a paye ${gross} TND.`,
       },
       data: {
         type: 'payment',

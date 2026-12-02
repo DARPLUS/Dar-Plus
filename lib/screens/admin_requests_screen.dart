@@ -2827,16 +2827,16 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               child: IndexedStack(
                 index: _currentBottomNavIndex,
                 children: [
-                _buildDashboardTab(pendingList),
-                _buildUsersTab(),
-                _buildValidationsTab(allList),
-                _buildCategoriesTab(),
-                _buildAdminProfileTab(),
-                _buildSupervisionTab(),
-                _buildInterventionsAdminTab(),
-                _buildPaymentsAdminTab(),
-                _buildReviewsAdminTab(),
-                _buildPromotionsAdminTab(),
+                  _buildDashboardTab(pendingList),
+                  _buildUsersTab(),
+                  _buildValidationsTab(allList),
+                  _buildCategoriesTab(),
+                  _buildAdminProfileTab(),
+                  _buildSupervisionTab(),
+                  _buildInterventionsAdminTab(),
+                  _buildPaymentsAdminTab(),
+                  _buildReviewsAdminTab(),
+                  _buildPromotionsAdminTab(),
                 ],
               ),
             );
@@ -4946,28 +4946,28 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   return Material(
                     color: Colors.transparent,
                     child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const CircleAvatar(
-                      backgroundColor: Color(0xFFE6F4F1),
-                      child: Icon(
-                        Icons.notifications_active_rounded,
-                        color: Color(0xFF0D544E),
-                        size: 18,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const CircleAvatar(
+                        backgroundColor: Color(0xFFE6F4F1),
+                        child: Icon(
+                          Icons.notifications_active_rounded,
+                          color: Color(0xFF0D544E),
+                          size: 18,
+                        ),
                       ),
-                    ),
-                    title: Text(
-                      'admin_new_request'.tr(args: [service]),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: _textPrimary,
+                      title: Text(
+                        'admin_new_request'.tr(args: [service]),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: _textPrimary,
+                        ),
                       ),
-                    ),
-                    subtitle: Text(
-                      '${booking['clientName'] ?? 'Client'} · ${booking['proName'] ?? 'Professionnel'}',
-                      style: TextStyle(fontSize: 11.5, color: _textSecondary),
-                    ),
-                    onTap: () => _showBookingOverviewDetails(doc.id, booking),
+                      subtitle: Text(
+                        '${booking['clientName'] ?? 'Client'} · ${booking['proName'] ?? 'Professionnel'}',
+                        style: TextStyle(fontSize: 11.5, color: _textSecondary),
+                      ),
+                      onTap: () => _showBookingOverviewDetails(doc.id, booking),
                     ),
                   );
                 }).toList(),
@@ -5066,37 +5066,37 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   return Material(
                     color: Colors.transparent,
                     child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const CircleAvatar(
-                      backgroundColor: Color(0xFFE6F4F1),
-                      child: Icon(
-                        Icons.handyman_rounded,
-                        color: Color(0xFF0D544E),
-                        size: 18,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const CircleAvatar(
+                        backgroundColor: Color(0xFFE6F4F1),
+                        child: Icon(
+                          Icons.handyman_rounded,
+                          color: Color(0xFF0D544E),
+                          size: 18,
+                        ),
                       ),
-                    ),
-                    title: Text(
-                      service,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: _textPrimary,
+                      title: Text(
+                        service,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: _textPrimary,
+                        ),
                       ),
-                    ),
-                    subtitle: Text(
-                      '$client · $pro · $status',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: _textSecondary, fontSize: 12),
-                    ),
-                    trailing: Text(
-                      '$amount${amount is num ? ' TND' : ''}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: _textPrimary,
-                        fontSize: 12,
+                      subtitle: Text(
+                        '$client · $pro · $status',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: _textSecondary, fontSize: 12),
                       ),
-                    ),
-                    onTap: () => _showBookingOverviewDetails(doc.id, booking),
+                      trailing: Text(
+                        '$amount${amount is num ? ' TND' : ''}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: _textPrimary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      onTap: () => _showBookingOverviewDetails(doc.id, booking),
                     ),
                   );
                 }).toList(),
@@ -5930,7 +5930,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
           spacing: 12,
           runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
-          children: [SizedBox(width: min(searchWidth, constraints.maxWidth), child: searchField), ...trailing],
+          children: [
+            SizedBox(
+              width: min(searchWidth, constraints.maxWidth),
+              child: searchField,
+            ),
+            ...trailing,
+          ],
         );
       }
       return Row(
@@ -6101,12 +6107,19 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             .take(pageSize)
             .toList();
         final successful = (snapshot.data ?? const <PaymentModel>[])
-            .where((p) => p.isSuccess)
+            .where((p) => p.isSuccess && !p.isSandbox)
             .toList();
         final total = successful.fold<double>(0, (s, p) => s + p.totalAmount);
         final commission = successful.fold<double>(
           0,
           (s, p) => s + p.commissionAmount,
+        );
+        final sandboxSuccessful = (snapshot.data ?? const <PaymentModel>[])
+            .where((p) => p.isSuccess && p.isSandbox)
+            .toList();
+        final sandboxTotal = sandboxSuccessful.fold<double>(
+          0,
+          (sum, payment) => sum + payment.totalAmount,
         );
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
@@ -6135,21 +6148,27 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       runSpacing: 12,
                       children: [
                         _paymentStat(
-                          'Paiements confirmés',
+                          'Paiements réels confirmés',
                           '${successful.length}',
-                          'Données enregistrées',
+                          'Hors simulations de test',
                           w,
                         ),
                         _paymentStat(
                           'Montants payés',
                           '${total.toStringAsFixed(1)} TND',
-                          'Paiements confirmés',
+                          'Paiements réels confirmés',
                           w,
                         ),
                         _paymentStat(
                           'Commissions comptabilisées',
                           '${commission.toStringAsFixed(1)} TND',
                           'Sur paiements confirmés',
+                          w,
+                        ),
+                        _paymentStat(
+                          'Paiements de test réussis',
+                          '${sandboxSuccessful.length}',
+                          '${sandboxTotal.toStringAsFixed(3)} TND simulés',
                           w,
                         ),
                       ],
@@ -6170,22 +6189,22 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                         padding: const EdgeInsets.all(16),
                         child: _adminTableToolbar(
                           searchField: TextField(
-                                decoration: const InputDecoration(
-                                  prefixIcon: Icon(Icons.search),
-                                  hintText: 'Rechercher une transaction...',
-                                  border: OutlineInputBorder(),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderSide: BorderSide(
-                                      color: Color(0xFF0D756F),
-                                      width: 2,
-                                    ),
-                                  ),
+                            decoration: const InputDecoration(
+                              prefixIcon: Icon(Icons.search),
+                              hintText: 'Rechercher une transaction...',
+                              border: OutlineInputBorder(),
+                              focusedBorder: OutlineInputBorder(
+                                borderSide: BorderSide(
+                                  color: Color(0xFF0D756F),
+                                  width: 2,
                                 ),
-                                onChanged: (v) => setState(() {
-                                  _paymentSearch = v;
-                                  _paymentCurrentPage = 1;
-                                }),
                               ),
+                            ),
+                            onChanged: (v) => setState(() {
+                              _paymentSearch = v;
+                              _paymentCurrentPage = 1;
+                            }),
+                          ),
                           trailing: [
                             _filterDropdown(
                               _paymentStatusFilter,
@@ -6236,8 +6255,7 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                     cells: [
                                       DataCell(
                                         Text(
-                                          p.transactionRef ??
-                                              (p.id.isEmpty ? '—' : p.id),
+                                          '${p.transactionRef ?? (p.id.isEmpty ? '—' : p.id)}${p.isSandbox ? ' · TEST' : ''}',
                                         ),
                                       ),
                                       DataCell(Text(p.clientName)),
@@ -6591,7 +6609,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                   haystack.contains(_reviewSearch.toLowerCase()));
         }).toList();
         const reviewPageSize = 8;
-        final reviewPageCount = max(1, (reviews.length / reviewPageSize).ceil());
+        final reviewPageCount = max(
+          1,
+          (reviews.length / reviewPageSize).ceil(),
+        );
         final reviewPage = _reviewCurrentPage.clamp(1, reviewPageCount).toInt();
         final visibleReviews = reviews
             .skip((reviewPage - 1) * reviewPageSize)
@@ -6621,22 +6642,22 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       padding: const EdgeInsets.all(16),
                       child: _adminTableToolbar(
                         searchField: TextField(
-                              decoration: const InputDecoration(
-                                prefixIcon: Icon(Icons.search_rounded),
-                                hintText: 'Rechercher dans cette liste...',
-                                border: OutlineInputBorder(),
-                                focusedBorder: OutlineInputBorder(
-                                  borderSide: BorderSide(
-                                    color: Color(0xFF0D756F),
-                                    width: 2,
-                                  ),
-                                ),
+                          decoration: const InputDecoration(
+                            prefixIcon: Icon(Icons.search_rounded),
+                            hintText: 'Rechercher dans cette liste...',
+                            border: OutlineInputBorder(),
+                            focusedBorder: OutlineInputBorder(
+                              borderSide: BorderSide(
+                                color: Color(0xFF0D756F),
+                                width: 2,
                               ),
-                              onChanged: (v) => setState(() {
-                                _reviewSearch = v;
-                                _reviewCurrentPage = 1;
-                              }),
                             ),
+                          ),
+                          onChanged: (v) => setState(() {
+                            _reviewSearch = v;
+                            _reviewCurrentPage = 1;
+                          }),
+                        ),
                         trailing: [
                           _filterDropdown(
                             _reviewRatingFilter,
@@ -6805,18 +6826,35 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                             Expanded(
                               child: Text(
                                 '${reviews.length} résultat${reviews.length > 1 ? 's' : ''}',
-                                style: TextStyle(color: _textSecondary, fontSize: 11),
+                                style: TextStyle(
+                                  color: _textSecondary,
+                                  fontSize: 11,
+                                ),
                               ),
                             ),
                             _buildPaginationButton('‹', reviewPage > 1, () {
-                              if (reviewPage > 1) setState(() => _reviewCurrentPage = reviewPage - 1);
+                              if (reviewPage > 1)
+                                setState(
+                                  () => _reviewCurrentPage = reviewPage - 1,
+                                );
                             }),
                             const SizedBox(width: 6),
-                            _buildPaginationButton('$reviewPage/$reviewPageCount', true, () {}),
+                            _buildPaginationButton(
+                              '$reviewPage/$reviewPageCount',
+                              true,
+                              () {},
+                            ),
                             const SizedBox(width: 6),
-                            _buildPaginationButton('›', reviewPage < reviewPageCount, () {
-                              if (reviewPage < reviewPageCount) setState(() => _reviewCurrentPage = reviewPage + 1);
-                            }),
+                            _buildPaginationButton(
+                              '›',
+                              reviewPage < reviewPageCount,
+                              () {
+                                if (reviewPage < reviewPageCount)
+                                  setState(
+                                    () => _reviewCurrentPage = reviewPage + 1,
+                                  );
+                              },
+                            ),
                           ],
                         ),
                       ),
@@ -7234,7 +7272,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       const promoPageSize = 8;
       final promoPageCount = max(1, (promos.length / promoPageSize).ceil());
       final promoPage = _promoCurrentPage.clamp(1, promoPageCount).toInt();
-      final visiblePromos = promos.skip((promoPage - 1) * promoPageSize).take(promoPageSize).toList();
+      final visiblePromos = promos
+          .skip((promoPage - 1) * promoPageSize)
+          .take(promoPageSize)
+          .toList();
       return SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(28, 28, 28, 32),
         child: Column(
@@ -7259,36 +7300,43 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     padding: const EdgeInsets.all(16),
                     child: _adminTableToolbar(
                       searchField: TextField(
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.search_rounded),
-                              hintText: 'Rechercher dans cette liste...',
-                              border: OutlineInputBorder(),
-                              focusedBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
-                                  color: Color(0xFF0D756F),
-                                  width: 2,
-                                ),
-                              ),
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.search_rounded),
+                          hintText: 'Rechercher dans cette liste...',
+                          border: OutlineInputBorder(),
+                          focusedBorder: OutlineInputBorder(
+                            borderSide: BorderSide(
+                              color: Color(0xFF0D756F),
+                              width: 2,
                             ),
-                            onChanged: (v) => setState(() {
-                              _promoSearch = v;
-                              _promoCurrentPage = 1;
-                            }),
                           ),
-                      trailing: [
-                        _filterDropdown(_promoStatusFilter, const [
-                          'Tous les statuts',
-                          'Actif',
-                          'Planifié',
-                          'Expiré',
-                          'Inactif',
-                        ], (v) => setState(() {
-                          _promoStatusFilter = v!;
+                        ),
+                        onChanged: (v) => setState(() {
+                          _promoSearch = v;
                           _promoCurrentPage = 1;
-                        })),
+                        }),
+                      ),
+                      trailing: [
+                        _filterDropdown(
+                          _promoStatusFilter,
+                          const [
+                            'Tous les statuts',
+                            'Actif',
+                            'Planifié',
+                            'Expiré',
+                            'Inactif',
+                          ],
+                          (v) => setState(() {
+                            _promoStatusFilter = v!;
+                            _promoCurrentPage = 1;
+                          }),
+                        ),
                         OutlinedButton.icon(
                           onPressed: _showCreatePromoDialog,
-                          icon: const Icon(Icons.add_rounded, color: Color(0xFF0D756F)),
+                          icon: const Icon(
+                            Icons.add_rounded,
+                            color: Color(0xFF0D756F),
+                          ),
                           label: const Text('Créer une promotion'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: _textPrimary,
@@ -7430,12 +7478,36 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       ),
                       child: Row(
                         children: [
-                          Expanded(child: Text('${promos.length} résultat${promos.length > 1 ? 's' : ''}', style: TextStyle(color: _textSecondary, fontSize: 11))),
-                          _buildPaginationButton('‹', promoPage > 1, () { if (promoPage > 1) setState(() => _promoCurrentPage = promoPage - 1); }),
+                          Expanded(
+                            child: Text(
+                              '${promos.length} résultat${promos.length > 1 ? 's' : ''}',
+                              style: TextStyle(
+                                color: _textSecondary,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                          _buildPaginationButton('‹', promoPage > 1, () {
+                            if (promoPage > 1)
+                              setState(() => _promoCurrentPage = promoPage - 1);
+                          }),
                           const SizedBox(width: 6),
-                          _buildPaginationButton('$promoPage/$promoPageCount', true, () {}),
+                          _buildPaginationButton(
+                            '$promoPage/$promoPageCount',
+                            true,
+                            () {},
+                          ),
                           const SizedBox(width: 6),
-                          _buildPaginationButton('›', promoPage < promoPageCount, () { if (promoPage < promoPageCount) setState(() => _promoCurrentPage = promoPage + 1); }),
+                          _buildPaginationButton(
+                            '›',
+                            promoPage < promoPageCount,
+                            () {
+                              if (promoPage < promoPageCount)
+                                setState(
+                                  () => _promoCurrentPage = promoPage + 1,
+                                );
+                            },
+                          ),
                         ],
                       ),
                     ),
@@ -9021,10 +9093,13 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                               });
                             },
                             labels: {
-                              'Demandes à valider': 'À valider (${pendingList.length})',
-                              'Approuvés': 'Approuvés (${validatedList.length})',
+                              'Demandes à valider':
+                                  'À valider (${pendingList.length})',
+                              'Approuvés':
+                                  'Approuvés (${validatedList.length})',
                               'Refusés': 'Refusés (${rejectedList.length})',
-                              'Toutes les demandes': 'Toutes (${allList.length})',
+                              'Toutes les demandes':
+                                  'Toutes (${allList.length})',
                             },
                           );
                           final dateFilter = DropdownButtonHideUnderline(
@@ -10920,95 +10995,99 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: const Color(0xFFE8F3F1),
-                        child: Text(
-                          _getInitials(name),
-                          style: const TextStyle(
-                            color: Color(0xFF0D756F),
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: const Color(0xFFE8F3F1),
+                          child: Text(
+                            _getInitials(name),
+                            style: const TextStyle(
+                              color: Color(0xFF0D756F),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                style: TextStyle(
+                                  color: _textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                email,
+                                style: TextStyle(
+                                  color: _textSecondary,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          active ? 'Actif' : 'Inactif',
+                          style: TextStyle(
+                            color: statusColor,
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              style: TextStyle(
-                                color: _textPrimary,
-                                fontWeight: FontWeight.w700,
-                              ),
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: active
+                              ? 'Désactiver le compte'
+                              : 'Activer le compte',
+                          child: Transform.scale(
+                            scale: 0.68,
+                            child: Switch.adaptive(
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              value: active,
+                              activeThumbColor: const Color(0xFF10B981),
+                              activeTrackColor: const Color(0xFF0D756F),
+                              inactiveThumbColor: Colors.white,
+                              inactiveTrackColor: const Color(0xFFDC2626),
+                              onChanged:
+                                  uid.isEmpty ||
+                                      _adminAccessUpdating.contains(uid)
+                                  ? null
+                                  : (_) => _toggleAdminAccess(
+                                      uid: uid,
+                                      name: name,
+                                      email: email,
+                                      active: active,
+                                    ),
                             ),
-                            Text(
-                              email,
-                              style: TextStyle(
-                                color: _textSecondary,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        active ? 'Actif' : 'Inactif',
-                        style: TextStyle(
-                          color: statusColor,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Tooltip(
-                        message: active
-                            ? 'Désactiver le compte'
-                            : 'Activer le compte',
-                        child: Transform.scale(
-                          scale: 0.68,
-                          child: Switch.adaptive(
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            value: active,
-                            activeThumbColor: const Color(0xFF10B981),
-                            activeTrackColor: const Color(0xFF0D756F),
-                            inactiveThumbColor: Colors.white,
-                            inactiveTrackColor: const Color(0xFFDC2626),
-                            onChanged: uid.isEmpty ||
-                                    _adminAccessUpdating.contains(uid)
-                                ? null
-                                : (_) => _toggleAdminAccess(
-                                    uid: uid,
-                                    name: name,
-                                    email: email,
-                                    active: active,
-                                  ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        tooltip: 'Supprimer le compte administrateur',
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 36,
-                          height: 36,
+                        const SizedBox(width: 4),
+                        IconButton(
+                          tooltip: 'Supprimer le compte administrateur',
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 36,
+                            height: 36,
+                          ),
+                          onPressed:
+                              uid.isEmpty || _adminAccessUpdating.contains(uid)
+                              ? null
+                              : () => _confirmDeleteAdmin(
+                                  uid: uid,
+                                  name: name,
+                                  email: email,
+                                ),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 19,
+                          ),
+                          color: const Color(0xFFDC2626),
                         ),
-                        onPressed: uid.isEmpty ||
-                                _adminAccessUpdating.contains(uid)
-                            ? null
-                            : () => _confirmDeleteAdmin(
-                                uid: uid,
-                                name: name,
-                                email: email,
-                              ),
-                        icon: const Icon(Icons.delete_outline_rounded, size: 19),
-                        color: const Color(0xFFDC2626),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                   ),
                 );
               }),
@@ -11103,7 +11182,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text((admin['fullName'] ?? 'Administrateur').toString()),
+                  child: Text(
+                    (admin['fullName'] ?? 'Administrateur').toString(),
+                  ),
                 ),
               ],
             ),
@@ -11117,7 +11198,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        editing ? 'Modifier les informations' : 'Informations du compte',
+                        editing
+                            ? 'Modifier les informations'
+                            : 'Informations du compte',
                         style: TextStyle(
                           color: _textPrimary,
                           fontWeight: FontWeight.w700,
@@ -11131,7 +11214,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           labelText: 'Nom complet',
                           prefixIcon: Icon(Icons.person_outline_rounded),
                         ),
-                        validator: (value) => value == null || value.trim().isEmpty
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
                             ? 'Le nom est obligatoire.'
                             : null,
                       ),
@@ -11154,7 +11238,8 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                           labelText: 'Adresse e-mail',
                           prefixIcon: Icon(Icons.alternate_email_rounded),
                         ),
-                        validator: (value) => value == null ||
+                        validator: (value) =>
+                            value == null ||
                                 !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
                                     .hasMatch(value.trim())
                             ? 'Adresse e-mail invalide.'
@@ -11168,11 +11253,18 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       const SizedBox(height: 18),
                       Row(
                         children: [
-                          Icon(Icons.history_rounded, size: 18, color: _textSecondary),
+                          Icon(
+                            Icons.history_rounded,
+                            size: 18,
+                            color: _textSecondary,
+                          ),
                           const SizedBox(width: 7),
                           Text(
                             'Historique des actions',
-                            style: TextStyle(color: _textPrimary, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                              color: _textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),
@@ -11197,18 +11289,29 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                               return Center(
                                 child: Text(
                                   'Historique indisponible : ${snapshot.error}',
-                                  style: TextStyle(color: _textSecondary, fontSize: 12),
+                                  style: TextStyle(
+                                    color: _textSecondary,
+                                    fontSize: 12,
+                                  ),
                                 ),
                               );
                             }
                             if (!snapshot.hasData) {
-                              return const Center(child: CircularProgressIndicator());
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
                             }
-                            final email = (admin['email'] ?? '').toString().toLowerCase();
+                            final email = (admin['email'] ?? '')
+                                .toString()
+                                .toLowerCase();
                             final events = snapshot.data!.docs.where((doc) {
                               final event = doc.data();
-                              final actor = (event['actorEmail'] ?? '').toString().toLowerCase();
-                              final target = (event['target'] ?? '').toString().toLowerCase();
+                              final actor = (event['actorEmail'] ?? '')
+                                  .toString()
+                                  .toLowerCase();
+                              final target = (event['target'] ?? '')
+                                  .toString()
+                                  .toLowerCase();
                               return actor == email ||
                                   target == email ||
                                   target == uid.toLowerCase() ||
@@ -11218,7 +11321,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                               return Center(
                                 child: Text(
                                   'Aucune action enregistrée pour ce compte.',
-                                  style: TextStyle(color: _textSecondary, fontSize: 12),
+                                  style: TextStyle(
+                                    color: _textSecondary,
+                                    fontSize: 12,
+                                  ),
                                 ),
                               );
                             }
@@ -11239,39 +11345,52 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                               children: [
                                 Expanded(
                                   child: ListView.separated(
-                                    physics: const NeverScrollableScrollPhysics(),
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
                                     itemCount: pageEvents.length,
-                                    separatorBuilder: (_, __) => Divider(height: 1, color: _borderColor),
+                                    separatorBuilder: (_, __) =>
+                                        Divider(height: 1, color: _borderColor),
                                     itemBuilder: (context, index) {
-                                final event = pageEvents[index].data();
-                                final timestamp = event['timestamp'];
-                                final date = timestamp is Timestamp
-                                    ? DateFormat('dd/MM/yyyy HH:mm', 'fr').format(timestamp.toDate())
-                                    : 'Date inconnue';
-                                return ListTile(
-                                  dense: true,
-                                  minVerticalPadding: 4,
-                                  contentPadding: EdgeInsets.zero,
-                                  leading: Icon(
-                                    event['severity'] == 'critical'
-                                        ? Icons.warning_amber_rounded
-                                        : Icons.history_rounded,
-                                    color: event['severity'] == 'critical'
-                                        ? const Color(0xFFDC2626)
-                                        : const Color(0xFF0D756F),
-                                    size: 19,
-                                  ),
-                                  title: Text(
-                                    (event['action'] ?? 'Action').toString(),
-                                    style: TextStyle(color: _textPrimary, fontSize: 12, fontWeight: FontWeight.w600),
-                                  ),
-                                  subtitle: Text(
-                                    '$date · ${(event['actorEmail'] ?? 'Utilisateur').toString()}\n${(event['details'] ?? '').toString()}',
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: _textSecondary, fontSize: 11),
-                                  ),
-                                );
+                                      final event = pageEvents[index].data();
+                                      final timestamp = event['timestamp'];
+                                      final date = timestamp is Timestamp
+                                          ? DateFormat(
+                                              'dd/MM/yyyy HH:mm',
+                                              'fr',
+                                            ).format(timestamp.toDate())
+                                          : 'Date inconnue';
+                                      return ListTile(
+                                        dense: true,
+                                        minVerticalPadding: 4,
+                                        contentPadding: EdgeInsets.zero,
+                                        leading: Icon(
+                                          event['severity'] == 'critical'
+                                              ? Icons.warning_amber_rounded
+                                              : Icons.history_rounded,
+                                          color: event['severity'] == 'critical'
+                                              ? const Color(0xFFDC2626)
+                                              : const Color(0xFF0D756F),
+                                          size: 19,
+                                        ),
+                                        title: Text(
+                                          (event['action'] ?? 'Action')
+                                              .toString(),
+                                          style: TextStyle(
+                                            color: _textPrimary,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        subtitle: Text(
+                                          '$date · ${(event['actorEmail'] ?? 'Utilisateur').toString()}\n${(event['details'] ?? '').toString()}',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: _textSecondary,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      );
                                     },
                                   ),
                                 ),
@@ -11286,7 +11405,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                           currentPage > 0,
                                           () {
                                             if (currentPage > 0) {
-                                              setDialogState(() => historyPage--);
+                                              setDialogState(
+                                                () => historyPage--,
+                                              );
                                             }
                                           },
                                         ),
@@ -11302,7 +11423,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                                           currentPage < pageCount - 1,
                                           () {
                                             if (currentPage < pageCount - 1) {
-                                              setDialogState(() => historyPage++);
+                                              setDialogState(
+                                                () => historyPage++,
+                                              );
                                             }
                                           },
                                         ),
@@ -11321,7 +11444,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
             ),
             actions: [
               TextButton(
-                onPressed: saving ? null : () => Navigator.pop(dialogContext, false),
+                onPressed: saving
+                    ? null
+                    : () => Navigator.pop(dialogContext, false),
                 child: Text(editing ? 'Annuler' : 'Fermer'),
               ),
               if (editing)
@@ -11331,24 +11456,33 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                       : () async {
                           if (!formKey.currentState!.validate()) return;
                           setDialogState(() => saving = true);
-                          final saved = await FirebaseService().updateManagedAdminProfile(
-                            uid: uid,
-                            fullName: nameController.text,
-                            phone: phoneController.text,
-                            email: emailController.text,
-                          );
+                          final saved = await FirebaseService()
+                              .updateManagedAdminProfile(
+                                uid: uid,
+                                fullName: nameController.text,
+                                phone: phoneController.text,
+                                email: emailController.text,
+                              );
                           if (!dialogContext.mounted) return;
                           if (saved) {
                             Navigator.pop(dialogContext, true);
                           } else {
                             setDialogState(() => saving = false);
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Impossible d’enregistrer les modifications. Vérifie que la fonction Firebase updateManagedAdminProfile est déployée.')),
+                              const SnackBar(
+                                content: Text(
+                                  'Impossible d’enregistrer les modifications. Vérifie que la fonction Firebase updateManagedAdminProfile est déployée.',
+                                ),
+                              ),
                             );
                           }
                         },
                   child: saving
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
                       : const Text('Enregistrer'),
                 )
               else
@@ -11367,7 +11501,9 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
     emailController.dispose();
     if (updated == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informations de l’administrateur mises à jour.')),
+        const SnackBar(
+          content: Text('Informations de l’administrateur mises à jour.'),
+        ),
       );
     }
   }
@@ -12302,7 +12438,10 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
       const reportPageSize = 8;
       final reportPageCount = max(1, (reports.length / reportPageSize).ceil());
       final reportPage = _reportCurrentPage.clamp(1, reportPageCount).toInt();
-      final visibleReports = reports.skip((reportPage - 1) * reportPageSize).take(reportPageSize).toList();
+      final visibleReports = reports
+          .skip((reportPage - 1) * reportPageSize)
+          .take(reportPageSize)
+          .toList();
       return Container(
         width: double.infinity,
         decoration: BoxDecoration(
@@ -12316,32 +12455,36 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
               padding: const EdgeInsets.all(14),
               child: _adminTableToolbar(
                 searchField: TextField(
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search_rounded),
-                        hintText: 'Rechercher dans cette liste...',
-                        border: OutlineInputBorder(),
-                        focusedBorder: OutlineInputBorder(
-                          borderSide: BorderSide(
-                            color: Color(0xFF0D756F),
-                            width: 2,
-                          ),
-                        ),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search_rounded),
+                    hintText: 'Rechercher dans cette liste...',
+                    border: OutlineInputBorder(),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: BorderSide(
+                        color: Color(0xFF0D756F),
+                        width: 2,
                       ),
-                      onChanged: (v) => setState(() {
-                        _reportSearch = v;
-                        _reportCurrentPage = 1;
-                      }),
                     ),
-                trailing: [
-                  _filterDropdown(_reportStatusFilter, const [
-                    'Tous les statuts',
-                    'À examiner',
-                    'En cours',
-                    'Résolu',
-                  ], (v) => setState(() {
-                    _reportStatusFilter = v!;
+                  ),
+                  onChanged: (v) => setState(() {
+                    _reportSearch = v;
                     _reportCurrentPage = 1;
-                  })),
+                  }),
+                ),
+                trailing: [
+                  _filterDropdown(
+                    _reportStatusFilter,
+                    const [
+                      'Tous les statuts',
+                      'À examiner',
+                      'En cours',
+                      'Résolu',
+                    ],
+                    (v) => setState(() {
+                      _reportStatusFilter = v!;
+                      _reportCurrentPage = 1;
+                    }),
+                  ),
                 ],
               ),
             ),
@@ -12471,12 +12614,31 @@ class _AdminRequestsScreenState extends State<AdminRequestsScreen> {
                 ),
                 child: Row(
                   children: [
-                    Expanded(child: Text('${reports.length} résultat${reports.length > 1 ? 's' : ''}', style: TextStyle(color: _textSecondary, fontSize: 11))),
-                    _buildPaginationButton('‹', reportPage > 1, () { if (reportPage > 1) setState(() => _reportCurrentPage = reportPage - 1); }),
+                    Expanded(
+                      child: Text(
+                        '${reports.length} résultat${reports.length > 1 ? 's' : ''}',
+                        style: TextStyle(color: _textSecondary, fontSize: 11),
+                      ),
+                    ),
+                    _buildPaginationButton('‹', reportPage > 1, () {
+                      if (reportPage > 1)
+                        setState(() => _reportCurrentPage = reportPage - 1);
+                    }),
                     const SizedBox(width: 6),
-                    _buildPaginationButton('$reportPage/$reportPageCount', true, () {}),
+                    _buildPaginationButton(
+                      '$reportPage/$reportPageCount',
+                      true,
+                      () {},
+                    ),
                     const SizedBox(width: 6),
-                    _buildPaginationButton('›', reportPage < reportPageCount, () { if (reportPage < reportPageCount) setState(() => _reportCurrentPage = reportPage + 1); }),
+                    _buildPaginationButton(
+                      '›',
+                      reportPage < reportPageCount,
+                      () {
+                        if (reportPage < reportPageCount)
+                          setState(() => _reportCurrentPage = reportPage + 1);
+                      },
+                    ),
                   ],
                 ),
               ),

@@ -27,17 +27,12 @@ class PaymentCheckoutInitResult {
 }
 
 /// Service de paiement côté client
-/// RÈGLES DE SÉCURITÉ STRICTES :
-/// - ZÉRO secret ou clé privée marchand dans le code Flutter.
-/// - Toutes les transactions sont autorisées et confirmées uniquement par le serveur / webhooks.
-/// - L'application écoute les statuts confirmés par le serveur via Firestore et ne s'auto-valide jamais.
 class PaymentService {
   static final PaymentService _instance = PaymentService._internal();
   factory PaymentService() => _instance;
   PaymentService._internal();
 
-  /// URL optionnelle de votre passerelle backend / Cloud Function de production.
-  /// Laissez vide ou null pour utiliser le mode Firestore Server-Ready par défaut.
+  /// URL optionnelle de votre passerelle backend
   static const String? _backendApiUrl = null;
 
   // Cache mémoire local pour fallback hors-ligne ou tests unitaires
@@ -45,10 +40,8 @@ class PaymentService {
 
   bool get _isFirebaseReady => FirebaseService().isFirebaseInitialized;
 
-  // ================= 1. LANCEMENT DU CHECKOUT (SANS SECRET) =================
+  //  LANCEMENT DU CHECKOUT (SANS SECRET)
 
-  /// Initialise une session de paiement sécurisée
-  /// Flutter contacte le backend ou crée une demande de paiement en attente.
   Future<PaymentCheckoutInitResult> createCheckoutSession({
     required String bookingId,
     required String proId,
@@ -58,7 +51,7 @@ class PaymentService {
     double feeAmount = 2.500, // Frais de service standards DAR PLUS (en DT)
     double discountAmount = 0.0,
     required String
-    paymentMethod, // 'carte_bancaire', 'flouci', 'konnect', 'cash'
+    paymentMethod, // 'carte_bancaire','cash'
   }) async {
     try {
       if (_isFirebaseReady) {
@@ -113,7 +106,7 @@ class PaymentService {
           'pay_${DateTime.now().millisecondsSinceEpoch}_${clientId.substring(0, clientId.length > 5 ? 5 : clientId.length)}';
       final transactionRef = 'TXN-DAR-${DateTime.now().millisecondsSinceEpoch}';
 
-      // 1.1 Si une API backend externe est configurée, on l'appelle avec le token Firebase JWT
+      //  Si une API backend externe est configurée, on l'appelle avec le token Firebase JWT
       if (_backendApiUrl != null && _backendApiUrl!.isNotEmpty) {
         final idToken = await user?.getIdToken();
         final response = await http.post(
@@ -156,8 +149,7 @@ class PaymentService {
         }
       }
 
-      // 1.2 Enregistrement dans Firestore avec statut STRICT "en_attente"
-      // Le serveur ou webhook Firestore réagira à ce document pour traiter le débit.
+      //  Enregistrement dans Firestore avec statut STRICT "en_attente"
       final newPayment = PaymentModel(
         id: paymentId,
         bookingId: bookingId,
@@ -190,10 +182,9 @@ class PaymentService {
     }
   }
 
-  // ================= 2. ÉCOUTE DU STATUT CONFIRMÉ CÔTÉ SERVEUR =================
+  // ÉCOUTE DU STATUT CONFIRMÉ CÔTÉ SERVEUR 
 
-  /// Écoute en temps réel l'état d'un paiement spécifique confirmé par le serveur
-  /// L'affichage UI ne se base QUE sur ce Stream.
+
   Stream<PaymentModel?> streamPaymentStatus(String paymentId) {
     if (_isFirebaseReady) {
       return FirebaseFirestore.instance
@@ -238,7 +229,7 @@ class PaymentService {
     }
   }
 
-  // ================= 3. HISTORIQUE DES PAIEMENTS CÔTÉ CLIENT =================
+  //  HISTORIQUE DES PAIEMENTS CÔTÉ CLIENT 
 
   /// Écoute la liste de tous les paiements du client actuellement connecté
   Stream<List<PaymentModel>> streamClientPayments() {
@@ -274,7 +265,7 @@ class PaymentService {
     return Stream.value(list);
   }
 
-  // ================= 4. ANNULATION PAR LE CLIENT =================
+  //  ANNULATION PAR LE CLIENT
 
   /// Demander l'annulation d'une session de paiement en attente
   Future<bool> cancelPayment(String paymentId) async {
@@ -336,11 +327,9 @@ class PaymentService {
     }
   }
 
-  // ================= 5. SIMULATEUR SERVEUR / TEST (DEV UNIQUEMENT) =================
+  //  SIMULATEUR SERVEUR / TEST (DEV UNIQUEMENT) 
 
-  /// Permet en environnement de test / dev de simuler la réponse d'un webhook serveur
-  /// après un délai d'attente réseau réaliste (ex: 3s).
-  /// À désactiver en production où seul le serveur tiers (webhook) met à jour Firestore.
+ 
   Future<void> simulateServerWebhookResponse(
     String paymentId, {
     required bool shouldSucceed,
@@ -396,13 +385,9 @@ class PaymentService {
     _localPaymentsCache[paymentId] = updated;
   }
 
-  // ================= 6. PARCOURS COMPLET SANDBOX (STRIPE TEST / KONNECT SANDBOX) =================
+  //  6. PARCOURS COMPLET SANDBOX (STRIPE TEST ) 
 
-  /// Traitement complet d'un paiement en ligne en mode Sandbox
-  /// Enregistre la transaction dans Firestore 'payments',
-  /// Met à jour 'bookings' avec 'paymentStatus: paye' si applicable,
-  /// Met à jour 'users' si formule abonnement,
-  /// et enregistre un journal de sécurité.
+
   Future<PaymentModel> processOnlineSandboxPayment({
     required String bookingId,
     required String proId,
@@ -413,8 +398,8 @@ class PaymentService {
     required double discountAmount,
     required double totalAmount,
     required String
-    gateway, // 'stripe_test', 'konnect_sandbox', 'flouci_sandbox'
-    required String paymentMethod, // 'carte_bancaire', 'konnect', 'cash'
+    gateway, // 'stripe_test'
+    required String paymentMethod, // 'carte_bancaire', 'cash'
     required bool isSubscription,
     required String requestId,
     String? promoCode,
@@ -452,9 +437,9 @@ class PaymentService {
         }
         return payment;
       } on FirebaseFunctionsException catch (error) {
-        if (!kDebugMode || error.code != 'not-found') rethrow;
+        if (error.code != 'not-found') rethrow;
         debugPrint(
-          'Cloud Function processSandboxPayment absente; simulation locale non persistée.',
+          'Cloud Function absente; enregistrement du paiement sandbox via Firestore.',
         );
         return _simulateLocalSandboxPayment(
           bookingId: bookingId,
@@ -467,7 +452,10 @@ class PaymentService {
           totalAmount: totalAmount,
           gateway: gateway,
           paymentMethod: paymentMethod,
+          isSubscription: isSubscription,
           testCardNumber: testCardNumber,
+          requestId: requestId,
+          promoCode: promoCode,
         );
       }
     }
@@ -483,7 +471,10 @@ class PaymentService {
       totalAmount: totalAmount,
       gateway: gateway,
       paymentMethod: paymentMethod,
+      isSubscription: isSubscription,
       testCardNumber: testCardNumber,
+      requestId: requestId,
+      promoCode: promoCode,
     );
   }
 
@@ -498,9 +489,17 @@ class PaymentService {
     required double totalAmount,
     required String gateway,
     required String paymentMethod,
+    required bool isSubscription,
+    required String requestId,
+    String? promoCode,
     String? testCardNumber,
   }) async {
     await Future.delayed(const Duration(milliseconds: 1200));
+    if (isSubscription) {
+      throw StateError(
+        'Les abonnements nécessitent le serveur Firebase déployé.',
+      );
+    }
 
     final user = FirebaseAuth.instance.currentUser;
     final clientId = user?.uid ?? 'client_anon';
@@ -513,7 +512,11 @@ class PaymentService {
       } catch (_) {}
     }
 
-    final paymentId = 'pay_local_sb_${DateTime.now().millisecondsSinceEpoch}';
+    if (_isFirebaseReady && user == null) {
+      throw StateError('Connectez-vous pour effectuer un paiement.');
+    }
+    final safeRequestId = requestId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final paymentId = 'pay_local_sb_${clientId}_$safeRequestId';
     final cardNumber = (testCardNumber ?? '').replaceAll(' ', '');
     final shouldSucceed =
         !cardNumber.endsWith('0002') &&
@@ -532,6 +535,30 @@ class PaymentService {
       txnRef = 'TXN-FLOUCI-SANDBOX-${DateTime.now().millisecondsSinceEpoch}';
     }
 
+    final grossAmount =
+        ((baseAmount - discountAmount).clamp(0, 999999) * 1000).round() / 1000;
+    var commissionPercentage = 10.0;
+    var commissionActive = true;
+    if (_isFirebaseReady) {
+      final settings = await FirebaseFirestore.instance
+          .collection('platform_settings')
+          .doc('commission')
+          .get();
+      if (settings.exists) {
+        final data = settings.data()!;
+        commissionPercentage =
+            (data['commissionPercentage'] as num?)?.toDouble() ?? 10;
+        commissionActive = data['isActive'] != false;
+      }
+    }
+    commissionPercentage = commissionPercentage.clamp(0, 100);
+    final commissionAmount = shouldSucceed && commissionActive
+        ? (grossAmount * commissionPercentage / 100 * 1000).round() / 1000
+        : 0.0;
+    final professionalNetAmount = shouldSucceed
+        ? (grossAmount - commissionAmount).clamp(0, 999999)
+        : 0.0;
+    final now = DateTime.now();
     final payment = PaymentModel(
       id: paymentId,
       bookingId: bookingId,
@@ -542,20 +569,70 @@ class PaymentService {
       proName: proName,
       serviceType: serviceType,
       baseAmount: baseAmount,
-      grossAmount: (baseAmount - discountAmount).clamp(0, 999999),
+      grossAmount: grossAmount,
       feeAmount: feeAmount,
       discountAmount: discountAmount,
       totalAmount: totalAmount,
+      commissionPercentage: commissionPercentage,
+      commissionAmount: commissionAmount,
+      professionalNetAmount: professionalNetAmount.toDouble(),
       currency: 'DT',
       status: status,
       paymentMethod: paymentMethod,
       transactionRef: txnRef,
       failureReason: reason,
-      paymentProvider: 'local_simulation',
+      paymentProvider: _isFirebaseReady
+          ? 'local_simulation'
+          : 'local_simulation_memory',
       isSandbox: true,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
+      createdAt: now,
+      updatedAt: now,
     );
+
+    if (_isFirebaseReady && user != null) {
+      final firestore = FirebaseFirestore.instance;
+      final paymentRef = firestore.collection('payments').doc(paymentId);
+      final bookingRef = firestore.collection('bookings').doc(bookingId);
+      await firestore.runTransaction((transaction) async {
+        final existing = await transaction.get(paymentRef);
+        if (existing.exists) return;
+        final bookingSnapshot = await transaction.get(bookingRef);
+        if (!bookingSnapshot.exists) {
+          throw StateError('Réservation introuvable.');
+        }
+        final booking = bookingSnapshot.data()!;
+        if (booking['clientId'] != clientId ||
+            booking['proId'] != proId ||
+            booking['status'] != 'confirmee' ||
+            booking['paymentStatus'] == 'paye') {
+          throw StateError(
+            'Cette réservation ne peut pas être réglée dans son état actuel.',
+          );
+        }
+
+        final paymentData = <String, dynamic>{
+          ...payment.toMap(),
+          'paymentStatus': shouldSucceed ? 'confirmed' : 'failed',
+          'gateway': gateway,
+          'isSubscription': false,
+          if (promoCode?.trim().isNotEmpty == true)
+            'promoCode': promoCode!.trim().toUpperCase(),
+          'confirmedAt': shouldSucceed ? Timestamp.fromDate(now) : null,
+        }..removeWhere((_, value) => value == null);
+        transaction.set(paymentRef, paymentData);
+        if (shouldSucceed) {
+          transaction.update(bookingRef, {
+            'paymentStatus': 'paye',
+            'paymentId': paymentId,
+            'paidAmount': totalAmount,
+            'commissionPercentage': commissionPercentage,
+            'commissionAmount': commissionAmount,
+            'professionalNetAmount': professionalNetAmount,
+            'paidAt': FieldValue.serverTimestamp(),
+          });
+        }
+      });
+    }
 
     _localPaymentsCache[paymentId] = payment;
 

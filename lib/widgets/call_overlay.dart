@@ -47,7 +47,7 @@ class _CallOverlayState extends State<CallOverlay> {
   }
 }
 
-/// Écran plein écran d'un appel entrant ou en cours.
+/// Écran plein écran d'un appel entrant ou en cours
 class CallScreen extends StatefulWidget {
   final CallSession session;
 

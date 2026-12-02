@@ -65,8 +65,17 @@ class ChatInput extends StatelessWidget {
                       ? 'ai_message_required'.tr()
                       : null,
                   onFieldSubmitted: (_) => _submit(),
+                  style: const TextStyle(
+                    color: Color(0xFF17212B),
+                    fontSize: 14,
+                  ),
+                  cursorColor: Color(0xFF0D7772),
                   decoration: InputDecoration(
                     hintText: 'ai_input_hint'.tr(),
+                    hintStyle: const TextStyle(
+                      color: Color(0xFF87909F),
+                      fontSize: 13,
+                    ),
                     filled: true,
                     fillColor: Colors.white,
                     contentPadding: const EdgeInsets.symmetric(

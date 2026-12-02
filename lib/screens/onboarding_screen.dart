@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 import '../theme/app_theme.dart';
 import '../widgets/dar_plus_logo.dart';
 import '../widgets/frosted_skip_button.dart';
@@ -34,23 +35,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final List<OnboardingModel> _slides = const [
     OnboardingModel(
       imagePath: 'assets/images/slide_1_bg.png',
-      title: 'Des pros à votre service',
+      title: 'onboarding_title_1',
       subtitle:
-          'Trouvez rapidement un professionnel qualifié pour tous vos besoins à domicile.',
+          'onboarding_subtitle_1',
       primaryColor: AppTheme.tealPrimary,
     ),
     OnboardingModel(
       imagePath: 'assets/images/slide_2_bg.png',
-      title: 'Réservez en quelques clics',
+      title: 'onboarding_title_2',
       subtitle:
-          'Choisissez votre date, votre heure et confirmez votre demande facilement.',
+          'onboarding_subtitle_2',
       primaryColor: AppTheme.orangePrimary,
     ),
     OnboardingModel(
       imagePath: 'assets/images/slide_3_bg.png',
-      title: 'Paiement sécurisé & Avis vérifiés',
+      title: 'onboarding_title_3',
       subtitle:
-          'Payez en toute sécurité et lisez les avis vérifiés de vrais clients.',
+          'onboarding_subtitle_3',
       primaryColor: AppTheme.tealPrimary,
     ),
   ];
@@ -124,7 +125,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
               return Column(
                 children: [
-                  // Top Image with smooth fade gradient into background
                   SizedBox(
                     height: size.height * 0.50,
                     width: double.infinity,
@@ -145,7 +145,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             );
                           },
                         ),
-                        // Smooth gradient overlay to blend into the cream background
+                      
                         Positioned.fill(
                           child: DecoratedBox(
                             decoration: BoxDecoration(
@@ -167,7 +167,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ),
 
-                  // Middle Content: Page Indicator, Title, Subtitle
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -184,7 +183,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           const SizedBox(height: 32),
                           // Title (Serif typography)
                           Text(
-                            slide.title,
+                            slide.title.tr(),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontFamily: 'serif',
@@ -198,7 +197,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           const SizedBox(height: 16),
                           // Subtitle (Sans-serif typography)
                           Text(
-                            slide.subtitle,
+                            slide.subtitle.tr(),
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontFamily: 'sans-serif',
@@ -217,7 +216,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             },
           ),
 
-          // 2. Fixed Top Header: DAR PLUS Logo Pill & Passer Button
           Positioned(
             top: topPadding + 10,
             left: 20,
@@ -225,12 +223,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const SizedBox(width: 72), // Spacer to balance with Passer button
-                // Center Brand Pill
+                const SizedBox(width: 72), 
                 DarPlusLogoPill(
                   badgeColor: currentSlide.primaryColor,
                 ),
-                // Right Passer (Skip) Button
                 FrostedSkipButton(
                   onTap: _goToLogin,
                 ),
@@ -238,17 +234,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
 
-          // 3. Bottom Action Buttons
+
           Positioned(
             left: 24,
             right: 24,
             bottom: MediaQuery.of(context).padding.bottom + 16,
             child: _currentPage == _slides.length - 1
-                // Last slide: Two buttons ("Commencer" & "Connexion")
                 ? Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      // Commencer button
+                      // commencer button
                       SizedBox(
                         width: double.infinity,
                         height: 56,
@@ -262,8 +257,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               borderRadius: BorderRadius.circular(18),
                             ),
                           ),
-                          child: const Text(
-                            'Commencer',
+                          child: Text(
+                            'onboarding_start'.tr(),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -273,7 +268,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      // Connexion button
+                      // connexion button
                       SizedBox(
                         width: double.infinity,
                         height: 56,
@@ -287,8 +282,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               borderRadius: BorderRadius.circular(18),
                             ),
                           ),
-                          child: const Text(
-                            'Connexion',
+                          child: Text(
+                            'onboarding_login'.tr(),
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -299,7 +294,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       ),
                     ],
                   )
-                // Slides 1 & 2: Single button ("Suivant")
+                // single button 
                 : SizedBox(
                     width: double.infinity,
                     height: 56,
@@ -313,8 +308,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           borderRadius: BorderRadius.circular(18),
                         ),
                       ),
-                      child: const Text(
-                        'Suivant',
+                      child: Text(
+                        'onboarding_next'.tr(),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,

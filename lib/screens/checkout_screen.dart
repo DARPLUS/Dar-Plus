@@ -41,10 +41,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   // 0: Prestation unitaire, 1: Abonnement DAR+ Sérénité
   int _purchaseType = 0;
 
-  // Modes proposés: paiement Stripe ou règlement en espèces à l'intervention.
+  // paiement 
   String _selectedGateway = 'stripe_test';
 
-  // Formulaire Carte Stripe Test
+  //formulaire carte stripe test
   final TextEditingController _cardNumberController = TextEditingController(
     text: '4242 4242 4242 4242',
   );
@@ -58,7 +58,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     text: 'Client DAR PLUS',
   );
 
-  // Code promo
+  //code promo
   final TextEditingController _promoController = TextEditingController();
   double _discountAmount = 0.0;
   String? _appliedPromoCode;
@@ -68,9 +68,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       '${DateTime.now().microsecondsSinceEpoch}_${Random.secure().nextInt(0x7fffffff)}';
 
   static const double _feeAmount =
-      2.500; // Frais de mise en relation DAR+ (en DT)
+      2.500; 
   static const double _subscriptionPrice =
-      29.900; // Prix formule Sérénité (en DT/mois)
+      29.900; 
 
   double get _currentBaseAmount =>
       _purchaseType == 1 ? _subscriptionPrice : widget.baseAmount;
@@ -160,7 +160,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   void _fillDeclinedStripeCard() {
     setState(() {
       _cardNumberController.text =
-          '4000 0000 0000 0002'; // Carte de test Stripe provoquant un refus
+          '4000 0000 0000 0002'; 
       _cardExpiryController.text = '12/28';
       _cardCvcController.text = '123';
       _cardHolderController.text = 'Client Test Refusé';
@@ -376,7 +376,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
             const SizedBox(height: 18),
 
-            // 1. SÉLECTEUR TYPE D'ACHAT (PRESTATION OU ABONNEMENT)
+            // type d'achat
             Text(
               'payment_plan_heading'.tr(),
               style: TextStyle(
@@ -418,7 +418,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
             const SizedBox(height: 18),
 
-            // 2. RÉSUMÉ DE LA COMMANDE
+            // comande resumée
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -507,7 +507,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
             const SizedBox(height: 20),
 
-            // 3. CHOIX DE LA PASSERELLE DE TEST
             Text(
               'payment_method_heading'.tr(),
               style: TextStyle(
@@ -753,7 +752,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const SizedBox(height: 20),
             ],
 
-            // 5. CODE PROMO
+            //code promo
             if (_purchaseType == 0) ...[
               Row(
                 children: [
@@ -856,7 +855,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               const SizedBox(height: 20),
             ],
 
-            // 6. DÉTAIL FINANCIER COMPLET
+            // detail du paiement
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -937,7 +936,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
             const SizedBox(height: 26),
 
-            // 7. BOUTON FINAL DE PAIEMENT SANDBOX
+            // bouton de paiement
             SizedBox(
               width: double.infinity,
               height: 52,

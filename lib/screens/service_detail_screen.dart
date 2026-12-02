@@ -839,7 +839,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      //  en-tête 
+                      // ── En-tête ──────────────────────────────────────
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
@@ -933,7 +933,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
 
                       const SizedBox(height: 20),
 
-                      //  Choisir le jour 
+                      // ── Choisir le jour ──────────────────────────────
                       Row(
                         children: [
                           const Icon(Icons.calendar_today_rounded, size: 18),
@@ -1047,7 +1047,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
 
                       const SizedBox(height: 20),
 
-                      //  Choisir l'heure 
+                      // ── Choisir l'heure ──────────────────────────────
                       Row(
                         children: [
                           const Icon(Icons.access_time_rounded, size: 18),
@@ -1231,7 +1231,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
 
                       const SizedBox(height: 16),
 
-                      //  Adresse 
+                      // ── Adresse ──────────────────────────────────────
                       TextFormField(
                         controller: addressCtrl,
                         onChanged: (_) {
@@ -1274,7 +1274,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                                     try {
                                       String detected = '';
 
-                                      //  Demande de permission 
+                                      // ── Demande de permission ──────────────
                                       bool serviceEnabled =
                                           await Geolocator.isLocationServiceEnabled();
                                       if (!serviceEnabled) {
@@ -1323,7 +1323,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                                         return;
                                       }
 
-                                      //  Obtenir la position GPS 
+                                      // ── Obtenir la position GPS ────────────
                                       final pos =
                                           await Geolocator.getCurrentPosition(
                                             locationSettings:
@@ -1338,8 +1338,9 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                                       clientLatitude = pos.latitude;
                                       clientLongitude = pos.longitude;
 
+                                      // ── Reverse geocoding ──────────────────
                                       if (kIsWeb) {
-                                        
+                                        // Web : Nominatim OpenStreetMap (pas de clé API)
                                         try {
                                           final uri = Uri.parse(
                                             'https://nominatim.openstreetmap.org/reverse'
@@ -1404,6 +1405,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                                         } catch (_) {}
                                       }
 
+                                      // Fallback : coordonnées brutes
                                       if (detected.isEmpty) {
                                         detected =
                                             '${pos.latitude.toStringAsFixed(5)}, ${pos.longitude.toStringAsFixed(5)}';
@@ -1464,7 +1466,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
 
                       const SizedBox(height: 14),
 
-                      //  Description 
+                      // ── Description ──────────────────────────────────
                       TextFormField(
                         controller: descCtrl,
                         maxLines: 2,
@@ -1487,7 +1489,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
 
                       const SizedBox(height: 20),
 
-                      //  Bouton confirmer ─
+                      // ── Bouton confirmer ─────────────────────────────
                       SizedBox(
                         width: double.infinity,
                         height: 52,
@@ -1560,7 +1562,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                                     return;
                                   }
 
-                                  //  Récapitulatif 
+                                  // ── Récapitulatif ────────────────────
                                   final scheduledDate = buildScheduledDate();
                                   final confirmed = await showDialog<bool>(
                                     context: modalContext,
@@ -1737,7 +1739,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
   }
 }
 
-//  widgets helpers pour le booking sheet 
+// ── Widgets helpers pour le booking sheet ────────────────────────────────────
 
 class _RecapRow extends StatelessWidget {
   final IconData icon;

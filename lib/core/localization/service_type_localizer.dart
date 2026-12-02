@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 
+/// Translate known service/category labels while preserving custom service names.
 String localizeServiceType(String? value) {
   final raw = value?.trim() ?? '';
   if (raw.isEmpty) return 'chat_profile_service_unknown'.tr();

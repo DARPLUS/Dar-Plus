@@ -25,9 +25,7 @@ class PaymentTransactionScreen extends StatelessWidget {
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return _Message(
-              message: 'payment_transactions_load_error'.tr(
-                args: ['${snapshot.error}'],
-              ),
+              message: 'Accès aux transactions impossible : ${snapshot.error}',
             );
           }
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -60,19 +58,19 @@ class PaymentTransactionScreen extends StatelessWidget {
                 runSpacing: 12,
                 children: [
                   _StatCard(
-                    label: 'payment_status_confirmed_title'.tr(),
+                    label: 'Paiements confirmés',
                     value: '${successful.length}',
                     icon: Icons.check_circle_outline_rounded,
                     color: _forest,
                   ),
                   _StatCard(
-                    label: 'admin_amounts_paid'.tr(),
+                    label: 'Total payé',
                     value: '${paidTotal.toStringAsFixed(3)} TND',
                     icon: Icons.payments_outlined,
                     color: const Color(0xFF2563EB),
                   ),
                   _StatCard(
-                    label: 'admin_commissions_recorded'.tr(),
+                    label: 'Commissions comptabilisées',
                     value: '${commissionTotal.toStringAsFixed(3)} TND',
                     icon: Icons.account_balance_wallet_outlined,
                     color: const Color(0xFFB45309),
@@ -87,7 +85,7 @@ class PaymentTransactionScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               if (payments.isEmpty)
-                _Message(message: 'admin_transactions_empty'.tr())
+                const _Message(message: 'Aucune transaction enregistrée.')
               else
                 ...payments.map(
                   (payment) => _PaymentCard(
@@ -227,73 +225,68 @@ class _PaymentCard extends StatelessWidget {
           style: TextStyle(color: textColor, fontWeight: FontWeight.w700),
         ),
         subtitle: Text(
-          '${payment.clientName} · ${_paymentStatusText(payment.status)}',
+          '${payment.clientName} · ${payment.status.labelFr}',
           style: TextStyle(color: secondaryColor),
         ),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         children: [
+          _DetailLine('Client', payment.clientName, textColor, secondaryColor),
           _DetailLine(
-            'role_client'.tr(),
-            payment.clientName,
-            textColor,
-            secondaryColor,
-          ),
-          _DetailLine(
-            'role_pro'.tr(),
+            'Professionnel',
             payment.proName,
             textColor,
             secondaryColor,
           ),
           _DetailLine(
-            'payment_base_service'.tr(),
+            'Prix de la prestation',
             '${payment.baseAmount.toStringAsFixed(3)} ${payment.currency}',
             textColor,
             secondaryColor,
           ),
           _DetailLine(
-            'payment_service_after_discount'.tr(),
+            'Prestation après réduction',
             '${payment.grossAmount.toStringAsFixed(3)} ${payment.currency}',
             textColor,
             secondaryColor,
           ),
           _DetailLine(
-            'admin_commission_rate'.tr(),
+            'Taux de commission',
             '${payment.commissionPercentage.toStringAsFixed(2)} %',
             textColor,
             secondaryColor,
           ),
           _DetailLine(
-            'admin_commission_revenue'.tr(),
+            'Commission Dar Plus',
             '${payment.commissionAmount.toStringAsFixed(3)} ${payment.currency}',
             textColor,
             secondaryColor,
           ),
           _DetailLine(
-            'payment_net_to_professional'.tr(),
+            'Net professionnel',
             '${payment.professionalNetAmount.toStringAsFixed(3)} ${payment.currency}',
             textColor,
             secondaryColor,
           ),
           _DetailLine(
-            'payment_client_fee_displayed'.tr(),
+            'Frais client affichés',
             '${payment.feeAmount.toStringAsFixed(3)} ${payment.currency}',
             textColor,
             secondaryColor,
           ),
           _DetailLine(
-            'admin_amounts_paid'.tr(),
+            'Total payé',
             '${payment.totalAmount.toStringAsFixed(3)} ${payment.currency}',
             textColor,
             secondaryColor,
           ),
           _DetailLine(
-            'payment_method_column'.tr(),
-            '${_paymentMethodText(payment.paymentMethod)}${payment.paymentProvider == null ? '' : ' · ${payment.paymentProvider}'}',
+            'Paiement',
+            '${payment.paymentMethod}${payment.paymentProvider == null ? '' : ' · ${payment.paymentProvider}'}',
             textColor,
             secondaryColor,
           ),
           _DetailLine(
-            'payment_reference_column'.tr(),
+            'Référence',
             payment.transactionRef ?? payment.id,
             textColor,
             secondaryColor,
@@ -395,18 +388,3 @@ class _Message extends StatelessWidget {
     );
   }
 }
-
-String _paymentStatusText(PaymentStatus status) => switch (status) {
-  PaymentStatus.success => 'payment_status_succes'.tr(),
-  PaymentStatus.pending => 'payment_status_en_attente'.tr(),
-  PaymentStatus.failed => 'payment_status_echec'.tr(),
-  PaymentStatus.cancelled => 'payment_status_annule'.tr(),
-};
-
-String _paymentMethodText(String method) => switch (method.toLowerCase()) {
-  'carte_bancaire' || 'card' || 'bank_card' => 'payment_method_card'.tr(),
-  'flouci' => 'payment_method_flouci'.tr(),
-  'konnect' => 'payment_method_konnect'.tr(),
-  'cash' || 'especes' || 'espèces' => 'payment_method_cash'.tr(),
-  _ => method,
-};

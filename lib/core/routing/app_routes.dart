@@ -54,6 +54,7 @@ class AppRoutes {
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case splash:
+        // Sur Web, pas de splash : redirection directe vers la connexion.
         if (kIsWeb) {
           return MaterialPageRoute(builder: (_) => const LoginScreen());
         }

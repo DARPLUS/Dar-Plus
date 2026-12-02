@@ -276,13 +276,11 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
       child: ListTile(
         leading: BookingClientAvatar(booking: booking, size: 44),
         title: Text(
-          (booking['clientName'] ??
-                  booking['clientFullName'] ??
-                  'role_client'.tr())
+          (booking['clientName'] ?? booking['clientFullName'] ?? 'Client')
               .toString(),
         ),
         subtitle: Text(
-          '${booking['serviceType'] ?? 'service_label'.tr()} • $time\n${booking['address'] ?? 'pro_address_missing'.tr()}',
+          '${booking['serviceType'] ?? 'Service'} • $time\n${booking['address'] ?? 'pro_address_missing'.tr()}',
         ),
         isThreeLine: true,
         trailing: Column(
@@ -354,10 +352,10 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // dark header  
+                    // 1. TOP DARK HEADER (matching screenshot)
                     _buildDarkHeader(context),
 
-                    // body content
+                    // 2. MAIN BODY (matching screenshot)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Column(
@@ -365,7 +363,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                         children: [
                           const SizedBox(height: 16),
 
-                          
+                          // Quick Action Buttons (Demandes, Dispo, Messages, Revenus)
                           _buildQuickActionCards(context),
 
                           const SizedBox(height: 12),
@@ -373,17 +371,17 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
 
                           const SizedBox(height: 14),
 
-                          
+                          // Alert / Notification Banner (2 nouvelles demandes!)
                           _buildNotificationBanner(context),
 
                           const SizedBox(height: 20),
 
-                         
+                          // Section Interventions d'aujourd'hui
                           _buildInterventionsSection(context),
 
                           const SizedBox(height: 20),
 
-                          
+                          // Section Performance cette semaine (matching screenshot 2)
                           StreamBuilder<List<Map<String, dynamic>>>(
                             stream: _bookingsStream,
                             builder: (context, snapshot) =>
@@ -400,12 +398,12 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                 ),
               ),
             ),
-
+      // 3. BOTTOM NAVIGATION BAR (matching screenshot)
       bottomNavigationBar: _buildBottomNavigationBar(orangeAccent),
     );
   }
 
-  //  dark header 
+  // ─── 1. DARK HEADER ────────────────────────────────────────────────────────
   Widget _buildDarkHeader(BuildContext context) {
     return Container(
       padding: EdgeInsets.only(
@@ -424,10 +422,10 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-         
+          // Row: Avatar, Greeting, Notifications & Settings
           Row(
             children: [
-             
+              // Pro Avatar with green online dot
               Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -491,6 +489,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                   ],
                 ),
               ),
+              // Bell Notification Button with orange badge
               GestureDetector(
                 onTap: () => _showNotificationsDialog(context),
                 child: Stack(
@@ -553,6 +552,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
 
           const SizedBox(height: 18),
 
+          // "Vous êtes disponible" Toggle Card (matches screenshot)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
@@ -562,7 +562,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
             ),
             child: Row(
               children: [
-
+                // Pulse Indicator
                 Container(
                   width: 36,
                   height: 36,
@@ -586,6 +586,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                   ),
                 ),
                 const SizedBox(width: 14),
+                // Text
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -613,6 +614,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                     ],
                   ),
                 ),
+                // Switch
                 Switch(
                   value: _isAvailable,
                   activeThumbColor: Colors.white,
@@ -658,6 +660,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
 
           const SizedBox(height: 16),
 
+          // Indicateurs calculés depuis les réservations réelles.
           StreamBuilder<List<Map<String, dynamic>>>(
             stream: _bookingsStream,
             builder: (context, snapshot) {
@@ -739,6 +742,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
     );
   }
 
+  // Helper for Dark Stat Cards
   Widget _buildDarkStatCard({
     required IconData icon,
     required Color iconColor,
@@ -777,9 +781,11 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
     );
   }
 
+  // ─── 2. QUICK ACTION CARDS (Demandes, Dispo, Messages, Revenus) ────────────
   Widget _buildQuickActionCards(BuildContext context) {
     return Row(
       children: [
+        // 1. Demandes (with badge 2)
         Expanded(
           child: _buildActionCard(
             context: context,
@@ -802,7 +808,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
           ),
         ),
         const SizedBox(width: 10),
-
+        // 3. Messages
         Expanded(
           child: _buildActionCard(
             context: context,
@@ -813,7 +819,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        // revenue
+        // 4. Revenus
         Expanded(
           child: _buildActionCard(
             context: context,
@@ -982,7 +988,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
     );
   }
 
-  //  notification banner 
+  // ─── 3. NOTIFICATION BANNER (2 nouvelles demandes!) ────────────────────────
   Widget _buildNotificationBanner(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return StreamBuilder<List<Map<String, dynamic>>>(
@@ -1062,7 +1068,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
     );
   }
 
-  //  interventions section
+  // ─── 4. INTERVENTIONS D'AUJOURD'HUI ─────────────────────────────────────────
   Widget _buildInterventionsSection(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
@@ -1185,7 +1191,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
               ),
             ),
             const SizedBox(width: 14),
-           // client info
+            // Client Name & Details
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1274,7 +1280,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
     );
   }
 
-  //  performance chart card 
+  // ─── 5. PERFORMANCE CETTE SEMAINE (matching screenshot 2) ──────────────────
   Widget _buildPerformanceCard(List<Map<String, dynamic>> bookings) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
@@ -1372,7 +1378,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
     );
   }
 
-  // bottom navigation bar
+  // ─── 6. BOTTOM NAVIGATION BAR (matching screenshot) ────────────────────────
   Widget _buildBottomNavigationBar(Color orangeAccent) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final navBg = isDark ? const Color(0xFF1E293B) : Colors.white;
@@ -1473,7 +1479,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
     );
   }
 
-  // moal dialog 
+  // ─── 7. MODALS & DIALOGS ───────────────────────────────────────────────────
   void _showInterventionDetails(
     BuildContext context,
     Map<String, dynamic> item,
@@ -1574,9 +1580,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'pro_demo_time_today'.tr(
-                              args: ['${item['time']}'],
-                            ),
+                            'Scheduled time: Today at ${item['time']}',
                             style: TextStyle(color: textColor),
                           ),
                         ],
@@ -1591,9 +1595,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'address_label_value'.tr(
-                              args: ['${item['location']}'],
-                            ),
+                            'Adresse : ${item['location']}',
                             style: TextStyle(color: textColor),
                           ),
                         ],
@@ -1608,7 +1610,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'phone_label_value'.tr(args: ['${item['phone']}']),
+                            'Phone: ${item['phone']}',
                             style: TextStyle(color: textColor),
                           ),
                         ],
@@ -1937,7 +1939,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
           children: [
             buildLangTile(ctx, 'fr', 'Français'),
             buildLangTile(ctx, 'en', 'English'),
-            buildLangTile(ctx, 'ar', 'العربية التونسية'),
+            buildLangTile(ctx, 'ar', 'العربية'),
           ],
         ),
       ),
@@ -2088,13 +2090,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
             stream: FirebaseService().streamClientNotifications(),
             builder: (context, snapshot) {
               if (snapshot.hasError) {
-                return Center(
-                  child: Text(
-                    'pro_notifications_load_error'.tr(
-                      args: ['${snapshot.error}'],
-                    ),
-                  ),
-                );
+                return Center(child: Text('Erreur : ${snapshot.error}'));
               }
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
@@ -2257,7 +2253,7 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
                       ? 'Français'
                       : (context.locale.languageCode == 'en'
                             ? 'English'
-                            : 'العربية التونسية'),
+                            : 'العربية'),
                   style: const TextStyle(
                     color: Color(0xFFE05D38),
                     fontWeight: FontWeight.bold,

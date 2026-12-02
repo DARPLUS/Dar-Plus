@@ -157,6 +157,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       );
     }
 
+    // Suivi en temps réel de la position pour une localisation exacte.
     _positionSub?.cancel();
     _positionSub = null;
     if (!denied) {
@@ -248,7 +249,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
       body: SafeArea(
         child: Column(
           children: [
-            // appbar
+            // ── AppBar ─────────────────────────────────────────────
             Container(
               color: isDark ? AppTheme.darkBackground : AppTheme.background,
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -354,7 +355,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
               ),
             ),
 
-            // filtres catégories 
+            // ── Filtres catégories ──────────────────────────────────
             SizedBox(
               height: 44,
               child: ListView.separated(
@@ -414,7 +415,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
             ),
             const SizedBox(height: 8),
 
-            // carte interactive 
+            // ── Carte interactive (OpenStreetMap) ────────────────────
             Expanded(
               child: StreamBuilder<List<Map<String, dynamic>>>(
                 stream: FirebaseService().streamPros(
@@ -502,7 +503,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         ],
                       ),
 
-                      // boutons Zoom + GPS
+                      // Boutons Zoom + GPS
                       Positioned(
                         right: 14,
                         top: 14,
@@ -541,7 +542,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         ),
                       ),
 
-                      // légende + attribution
+                      // Légende + attribution
                       Positioned(
                         left: 12,
                         bottom: 128,
@@ -587,7 +588,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                         ),
                       ),
 
-                      // indicateur chargement GPS
+                      // Indicateur chargement GPS
                       if (_isLocating)
                         Positioned(
                           top: 14,
@@ -624,7 +625,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                           ),
                         ),
 
-                      // bandeau localisation refusée
+                      // Bandeau localisation refusée
                       if (!_isLocating && _locationDenied)
                         Positioned(
                           top: 14,
@@ -677,7 +678,7 @@ class _MapScreenState extends State<MapScreen> with TickerProviderStateMixin {
                           ),
                         ),
 
-                      // liste des pros à proximité
+                      // Liste des pros à proximité
                       Positioned(
                         left: 0,
                         right: 0,
@@ -724,7 +725,7 @@ class _NearbyPro {
   });
 }
 
-//pros à proximité 
+// ── Panneau « Pros à proximité » ─────────────────────────────────────────────
 class _NearbyProsPanel extends StatelessWidget {
   final List<_NearbyPro> nearby;
   final bool isDark;
@@ -897,7 +898,7 @@ class _NearbyProsPanel extends StatelessWidget {
   }
 }
 
-//pro marker
+// ── Pro Marker ────────────────────────────────────────────────────────────────
 class _ProMarkerChip extends StatelessWidget {
   final Map<String, dynamic> pro;
   final String price;
@@ -993,7 +994,7 @@ class _ProMarkerChip extends StatelessWidget {
   }
 }
 
-// client marker 
+// ── Client Marker ─────────────────────────────────────────────────────────────
 class _ClientMarker extends StatelessWidget {
   final Animation<double> pulseAnim;
   final String label;
@@ -1072,7 +1073,7 @@ class _ClientMarker extends StatelessWidget {
   }
 }
 
-// map button 
+// ── Map Button ────────────────────────────────────────────────────────────────
 class _MapButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
@@ -1107,7 +1108,7 @@ class _MapButton extends StatelessWidget {
   }
 }
 
-// legend item 
+// ── Legend Item ───────────────────────────────────────────────────────────────
 class _LegendItem extends StatelessWidget {
   final Color color;
   final String label;

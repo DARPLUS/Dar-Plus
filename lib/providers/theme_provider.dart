@@ -12,7 +12,7 @@ class ThemeProvider extends ChangeNotifier {
   bool get isSystemMode => _themeMode == ThemeMode.system;
   bool get isLightMode => _themeMode == ThemeMode.light;
 
-  
+  /// Détermine si le thème affiché à l'écran est sombre (prend en compte le mode système)
   bool isDark(BuildContext context) {
     if (_themeMode == ThemeMode.system) {
       return MediaQuery.platformBrightnessOf(context) == Brightness.dark;
@@ -51,6 +51,7 @@ class ThemeProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Changer explicitement le mode de thème (Système, Clair ou Sombre)
   Future<void> setThemeMode(ThemeMode mode) async {
     _themeMode = mode;
     notifyListeners();
@@ -65,7 +66,7 @@ class ThemeProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
- 
+  /// Basculer binaire pour compatibilité
   Future<void> toggleTheme(bool isDark) async {
     await setThemeMode(isDark ? ThemeMode.dark : ThemeMode.light);
   }

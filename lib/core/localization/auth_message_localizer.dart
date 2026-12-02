@@ -1,6 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 
-/// localize the password-change messages 
+/// Localize the password-change messages returned by FirebaseService.
 String localizePasswordChangeMessage(String? message) {
   final normalized = message?.toLowerCase() ?? '';
   if (normalized.contains('incorrect') || normalized.contains('incorrecte')) {

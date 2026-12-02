@@ -357,7 +357,7 @@ class EmailService {
     }
   }
 
-  /// Envoie un email de réinitialisation de mot de passe avec un mot de passe temporaire
+  /// Envoie un email de réinitialisation de mot de passe 
   static Future<bool> sendPasswordResetEmail({
     required String toEmail,
     required String userName,
@@ -608,7 +608,7 @@ class EmailService {
 </html>''';
   }
 
-  /// Template HTML : Candidature Professionnelle Rejetée (avec cause)
+  /// Template HTML : Candidature Professionnelle Rejetée 
   static String _buildProRejectedHtml({
     required String proName,
     required String reason,

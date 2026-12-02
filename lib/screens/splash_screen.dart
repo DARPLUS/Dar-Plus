@@ -100,7 +100,7 @@ class _SplashScreenState extends State<SplashScreen>
       }
 
       // 3. Pas de session → aller vers Onboarding après 4 secondes
-      await Future.delayed(const Duration(seconds: 3));
+      await Future.delayed(const Duration(milliseconds: 700));
       if (mounted) {
         Navigator.of(context).pushReplacement(
           PageRouteBuilder(

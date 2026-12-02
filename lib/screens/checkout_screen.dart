@@ -569,31 +569,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             color: Color(0xFF635BFF),
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            'payment_card_entry_test'.tr(),
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                              color: textPrimary,
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF635BFF)
-                                  .withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+                          Expanded(
                             child: Text(
-                              'payment_test_badge'.tr(),
+                              'payment_card_entry_test'.tr(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: Color(0xFF635BFF),
                                 fontWeight: FontWeight.bold,
-                                fontSize: 10,
+                                fontSize: 14,
+                                color: textPrimary,
                               ),
                             ),
                           ),
@@ -914,20 +898,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'payment_total_incl_fees'.tr(),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: textPrimary,
+                      Expanded(
+                        child: Text(
+                          'payment_total_incl_fees'.tr(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: textPrimary,
+                          ),
                         ),
                       ),
-                      Text(
-                        '${_totalAmount.toStringAsFixed(3)} DT',
-                        style: const TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0D544E),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            '${_totalAmount.toStringAsFixed(3)} DT',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF0D544E),
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -1224,22 +1220,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     bool isBold = false,
   }) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13.5,
-            color: color,
-            fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13.5,
+              color: color,
+              fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+            ),
           ),
         ),
-        Text(
-          amount,
-          style: TextStyle(
-            fontSize: 13.5,
-            color: color,
-            fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+        const SizedBox(width: 12),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              amount,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: color,
+                fontWeight: isBold ? FontWeight.bold : FontWeight.w600,
+              ),
+            ),
           ),
         ),
       ],

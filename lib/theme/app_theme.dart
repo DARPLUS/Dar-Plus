@@ -13,12 +13,12 @@ class AppTheme {
   static const Color frostedGlassBg = Color(0x66000000);
 
   // Dark Theme Colors
-  static const Color darkBackground = Color(0xFF0F172A); // Slate 900
-  static const Color darkSurface = Color(0xFF1E293B);    // Slate 800
-  static const Color darkCard = Color(0xFF1E293B);       // Slate 800
-  static const Color darkTitle = Color(0xFFF8FAFC);      // Slate 50
-  static const Color darkSubtitle = Color(0xFF94A3B8);   // Slate 400
-  static const Color darkDivider = Color(0xFF334155);    // Slate 700
+  static const Color darkBackground = Color(0xFF0F172A); 
+  static const Color darkSurface = Color(0xFF1E293B);    
+  static const Color darkCard = Color(0xFF1E293B);       
+  static const Color darkTitle = Color(0xFFF8FAFC);      
+  static const Color darkSubtitle = Color(0xFF94A3B8);   
+  static const Color darkDivider = Color(0xFF334155);    
 
   // Helpers pour adapter les couleurs dynamiquement
   static bool isDark(BuildContext context) =>

@@ -67,7 +67,13 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
+      // Les profils professionnels approuvés alimentent l'annuaire public.
+      // Les données des clients et les profils pros non approuvés restent privés.
+      allow read: if isOwner(userId)
+        || isAdmin()
+        || (signedIn()
+          && resource.data.role == 'professionnel'
+          && resource.data.isApproved == true);
       allow create: if (isOwner(userId)
           && request.resource.data.role in ['client', 'professionnel']
           && !request.resource.data.keys().hasAny(['rating', 'ratingSum', 'reviewsCount']))
@@ -145,45 +151,64 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['status', 'cancelledAt']))
         || (resource.data.proId == request.auth.uid
-          && (
-            (resource.data.status == 'en_attente'
-              && request.resource.data.status in ['confirmee', 'annulee']
-              && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['status', 'updatedAt', 'acceptedAt'])
-              && (
-                (request.resource.data.status == 'confirmee'
-                  && request.resource.data.acceptedAt == request.time)
-                || (request.resource.data.status == 'annulee'
-                  && !request.resource.data.diff(resource.data).affectedKeys()
-                    .hasAny(['acceptedAt']))
-              ))
-            || (resource.data.status == 'confirmee'
-              && request.resource.data.status in ['terminee', 'annulee']
-              && request.resource.data.diff(resource.data).affectedKeys()
-                .hasOnly(['status', 'updatedAt']))
-          ))
-        || (resource.data.status == 'terminee'
+          && resource.data.status == 'en_attente'
+          && request.resource.data.status == 'confirmee'
+          && request.resource.data.acceptedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt', 'acceptedAt']))
+        || (resource.data.proId == request.auth.uid
+          && resource.data.status == 'en_attente'
+          && request.resource.data.status == 'annulee'
+          && !request.resource.data.diff(resource.data).affectedKeys()
+            .hasAny(['acceptedAt'])
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt']))
+        || (resource.data.proId == request.auth.uid
+          && resource.data.status == 'confirmee'
+          && request.resource.data.status in ['terminee', 'annulee']
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'updatedAt']))
+        || (resource.data.clientId == request.auth.uid
+          && resource.data.status == 'terminee'
           && request.resource.data.status == 'terminee'
-          && resource.data.clientId == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['clientReviewSubmitted', 'clientRating'])
           && request.resource.data.clientReviewSubmitted == true
           && request.resource.data.clientRating is int
           && request.resource.data.clientRating in [1, 2, 3, 4, 5]
-          && getAfter(/databases/$(database)/documents/reviews/$(bookingId)_client).data.bookingId == bookingId
-          && getAfter(/databases/$(database)/documents/reviews/$(bookingId)_client).data.reviewerId == request.auth.uid
-          && getAfter(/databases/$(database)/documents/reviews/$(bookingId)_client).data.rating == request.resource.data.clientRating)
-        || (resource.data.status == 'terminee'
+          && getAfter(/databases/$(database)/documents/reviews/$(bookingId + '_client')).data.bookingId == bookingId
+          && getAfter(/databases/$(database)/documents/reviews/$(bookingId + '_client')).data.reviewerId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/reviews/$(bookingId + '_client')).data.rating == request.resource.data.clientRating)
+        || (resource.data.proId == request.auth.uid
+          && resource.data.status == 'terminee'
           && request.resource.data.status == 'terminee'
-          && resource.data.proId == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['proReviewSubmitted', 'proRating'])
           && request.resource.data.proReviewSubmitted == true
           && request.resource.data.proRating is int
           && request.resource.data.proRating in [1, 2, 3, 4, 5]
-          && getAfter(/databases/$(database)/documents/reviews/$(bookingId)_professionnel).data.bookingId == bookingId
-          && getAfter(/databases/$(database)/documents/reviews/$(bookingId)_professionnel).data.reviewerId == request.auth.uid
-          && getAfter(/databases/$(database)/documents/reviews/$(bookingId)_professionnel).data.rating == request.resource.data.proRating)
+          && getAfter(/databases/$(database)/documents/reviews/$(bookingId + '_professionnel')).data.bookingId == bookingId
+          && getAfter(/databases/$(database)/documents/reviews/$(bookingId + '_professionnel')).data.reviewerId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/reviews/$(bookingId + '_professionnel')).data.rating == request.resource.data.proRating)
+        || (resource.data.clientId == request.auth.uid
+          && resource.data.status == 'confirmee'
+          && request.resource.data.status == 'confirmee'
+          && request.resource.data.paymentStatus == 'paye'
+          && request.resource.data.paymentId is string
+          && request.resource.data.paidAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly([
+              'paymentStatus', 'paymentId', 'paidAmount', 'commissionPercentage',
+              'commissionAmount', 'professionalNetAmount', 'paidAt'
+            ])
+          && getAfter(/databases/$(database)/documents/payments/$(request.resource.data.paymentId)).data.bookingId == bookingId
+          && getAfter(/databases/$(database)/documents/payments/$(request.resource.data.paymentId)).data.clientId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/payments/$(request.resource.data.paymentId)).data.proId == resource.data.proId
+          && getAfter(/databases/$(database)/documents/payments/$(request.resource.data.paymentId)).data.isSandbox == true
+          && getAfter(/databases/$(database)/documents/payments/$(request.resource.data.paymentId)).data.status == 'succes'
+          && request.resource.data.paidAmount == getAfter(/databases/$(database)/documents/payments/$(request.resource.data.paymentId)).data.totalAmount
+          && request.resource.data.commissionAmount == getAfter(/databases/$(database)/documents/payments/$(request.resource.data.paymentId)).data.commissionAmount
+          && request.resource.data.professionalNetAmount == getAfter(/databases/$(database)/documents/payments/$(request.resource.data.paymentId)).data.professionalNetAmount)
       );
       allow delete: if false;
 
@@ -210,11 +235,81 @@ service cloud.firestore {
     }
 
     match /payments/{paymentId} {
-      allow read: if signedIn()
+      // Le client vérifie l'idempotence de son reçu local avant de l'écrire.
+      allow get: if signedIn()
+        && (paymentId.matches('^pay_local_sb_' + request.auth.uid + '_.*$')
+          || resource.data.clientId == request.auth.uid
+          || resource.data.proId == request.auth.uid
+          || isAdmin());
+      allow list: if signedIn()
         && (resource.data.clientId == request.auth.uid
           || resource.data.proId == request.auth.uid
           || isAdmin());
-      allow write: if false;
+      // Les clients peuvent enregistrer uniquement des reçus de simulation
+      // liés à leur réservation confirmée. Aucun paiement réel n'est autorisé
+      // depuis l'application cliente.
+      allow create: if signedIn()
+        && request.resource.data.keys().hasAll([
+          'id', 'bookingId', 'clientId', 'proId', 'baseAmount', 'grossAmount',
+          'feeAmount', 'discountAmount', 'totalAmount', 'commissionAmount',
+          'professionalNetAmount', 'status', 'paymentStatus', 'gateway',
+          'paymentProvider', 'isSandbox', 'isSubscription', 'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'id', 'bookingId', 'clientId', 'clientName', 'clientEmail', 'proId',
+          'proName', 'serviceType', 'baseAmount', 'grossAmount', 'feeAmount',
+          'discountAmount', 'totalAmount', 'commissionPercentage',
+          'commissionAmount', 'professionalNetAmount', 'currency', 'status',
+          'paymentMethod', 'paymentProvider', 'transactionRef', 'failureReason',
+          'checkoutUrl', 'isSandbox', 'createdAt', 'updatedAt', 'paymentStatus',
+          'gateway', 'isSubscription', 'confirmedAt', 'promoCode'
+        ])
+        && request.resource.data.id == paymentId
+        && request.resource.data.clientId == request.auth.uid
+        && request.resource.data.bookingId is string
+        && request.resource.data.bookingId.size() > 0
+        && request.resource.data.isSandbox == true
+        && request.resource.data.isSubscription == false
+        && request.resource.data.paymentProvider == 'local_simulation'
+        && request.resource.data.gateway in ['stripe_test', 'konnect_sandbox']
+        && request.resource.data.status in ['succes', 'echec']
+        && request.resource.data.paymentStatus
+          == (request.resource.data.status == 'succes' ? 'confirmed' : 'failed')
+        && request.resource.data.baseAmount is number
+        && request.resource.data.grossAmount is number
+        && request.resource.data.feeAmount == 2.5
+        && request.resource.data.discountAmount is number
+        && request.resource.data.totalAmount is number
+        && request.resource.data.commissionAmount is number
+        && request.resource.data.professionalNetAmount is number
+        && request.resource.data.baseAmount > 0
+        && (!booking(request.resource.data.bookingId).keys().hasAny(['paymentStatus'])
+          || booking(request.resource.data.bookingId).paymentStatus != 'paye')
+        && request.resource.data.grossAmount >= 0
+        && request.resource.data.grossAmount <= request.resource.data.baseAmount
+        && request.resource.data.discountAmount
+          >= request.resource.data.baseAmount - request.resource.data.grossAmount - 0.001
+        && request.resource.data.discountAmount
+          <= request.resource.data.baseAmount - request.resource.data.grossAmount + 0.001
+        && request.resource.data.totalAmount
+          >= request.resource.data.grossAmount + request.resource.data.feeAmount - 0.001
+        && request.resource.data.totalAmount
+          <= request.resource.data.grossAmount + request.resource.data.feeAmount + 0.001
+        && request.resource.data.commissionAmount
+          + request.resource.data.professionalNetAmount
+          >= (request.resource.data.status == 'succes'
+            ? request.resource.data.grossAmount - 0.001
+            : 0)
+        && request.resource.data.commissionAmount
+          + request.resource.data.professionalNetAmount
+          <= (request.resource.data.status == 'succes'
+            ? request.resource.data.grossAmount + 0.001
+            : 0.001)
+        && request.resource.data.createdAt is timestamp
+        && booking(request.resource.data.bookingId).clientId == request.auth.uid
+        && booking(request.resource.data.bookingId).proId == request.resource.data.proId
+        && booking(request.resource.data.bookingId).status == 'confirmee';
+      allow update, delete: if false;
     }
 
     match /platform_settings/{settingId} {

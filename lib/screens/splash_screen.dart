@@ -97,7 +97,8 @@ class _SplashScreenState extends State<SplashScreen>
         } catch (_) {}
       }
 
-      await Future.delayed(const Duration(seconds: 3));
+      // 3. Pas de session → aller vers Onboarding
+      await Future.delayed(const Duration(milliseconds: 700));
       if (mounted) {
         Navigator.of(context).pushReplacement(
           PageRouteBuilder(

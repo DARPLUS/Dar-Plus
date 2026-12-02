@@ -1,9 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 
-/// Widget réutilisable pour l'avatar d'un utilisateur ou professionnel.
-/// Affiche la photo réseau, base64 ou asset si disponible,
-/// sinon un avatar coloré unique avec initiales déterministes.
+
 class ProAvatarWidget extends StatelessWidget {
   final double size;
   final String name;
@@ -65,7 +63,7 @@ class ProAvatarWidget extends StatelessWidget {
   }
 
   Widget _buildImage() {
-    // Une photo personnalisée (base64) est prioritaire sur l'ancienne URL.
+    // Une photo personnalisée (base64) est prioritaire sur l'ancienne URL
     final b64 = photoBase64?.trim() ?? '';
     if (b64.isNotEmpty) {
       return _buildBase64Image();

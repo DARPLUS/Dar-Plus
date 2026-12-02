@@ -3,7 +3,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 import '../theme/app_theme.dart';
-import '../services/call_service.dart';
 import '../services/firebase_service.dart';
 import 'booking_rating_screen.dart';
 import '../widgets/booking_client_avatar.dart';
@@ -23,7 +22,6 @@ class ProRequestsScreen extends StatefulWidget {
 class _ProRequestsScreenState extends State<ProRequestsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
-  String? _expandedId;
   late Stream<List<Map<String, dynamic>>> _bookingsStream;
 
   static const List<Map<String, String?>> _tabs = [
@@ -245,11 +243,7 @@ class _ProRequestsScreenState extends State<ProRequestsScreen>
                     bookingSnapshot.connectionState == ConnectionState.waiting,
                 hasError: bookingSnapshot.hasError,
                 statusFilter: filter,
-                expandedId: _expandedId,
-                onExpand: (id) =>
-                    setState(() => _expandedId = _expandedId == id ? null : id),
                 onRefresh: () => setState(() {
-                  _expandedId = null;
                   _bookingsStream = FirebaseService()
                       .streamProBookings()
                       .asBroadcastStream();
@@ -284,14 +278,20 @@ String _normalizeBookingStatus(dynamic value) {
   return raw;
 }
 
-// tab view 
+String _bookingText(Map<String, dynamic> booking, List<String> fields) {
+  for (final field in fields) {
+    final value = booking[field]?.toString().trim();
+    if (value != null && value.isNotEmpty && value != 'null') return value;
+  }
+  return '';
+}
+
+// ── Tab view ──────────────────────────────────────────────────────────────────
 class _RequestTabView extends StatelessWidget {
   final List<Map<String, dynamic>> allBookings;
   final bool isLoading;
   final bool hasError;
   final String? statusFilter;
-  final String? expandedId;
-  final void Function(String) onExpand;
   final VoidCallback onRefresh;
   final Color Function(String) statusColor;
   final String Function(String, BuildContext) statusLabel;
@@ -305,8 +305,6 @@ class _RequestTabView extends StatelessWidget {
     required this.isLoading,
     required this.hasError,
     required this.statusFilter,
-    required this.expandedId,
-    required this.onExpand,
     required this.onRefresh,
     required this.statusColor,
     required this.statusLabel,
@@ -385,16 +383,24 @@ class _RequestTabView extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       itemCount: bookings.length,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (_, i) => _BookingCard(
+      itemBuilder: (context, i) => _BookingCard(
         booking: bookings[i],
-        isExpanded: expandedId == bookings[i]['id'],
-        onTap: () => onExpand(bookings[i]['id']?.toString() ?? ''),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => _ProfessionalRequestDetailsScreen(
+              booking: bookings[i],
+              statusColor: statusColor,
+              statusLabel: statusLabel,
+              fmtDate: fmtDate,
+              onCompleted: onCompleted,
+            ),
+          ),
+        ),
         statusColor: statusColor,
         statusLabel: statusLabel,
         fmtDate: fmtDate,
         isDark: isDark,
         titleColor: titleColor,
-        onCompleted: onCompleted,
       ),
     );
   }
@@ -403,25 +409,21 @@ class _RequestTabView extends StatelessWidget {
 // booking card
 class _BookingCard extends StatelessWidget {
   final Map<String, dynamic> booking;
-  final bool isExpanded;
   final VoidCallback onTap;
   final Color Function(String) statusColor;
   final String Function(String, BuildContext) statusLabel;
   final String Function(dynamic) fmtDate;
   final bool isDark;
   final Color titleColor;
-  final Future<void> Function(Map<String, dynamic>) onCompleted;
 
   const _BookingCard({
     required this.booking,
-    required this.isExpanded,
     required this.onTap,
     required this.statusColor,
     required this.statusLabel,
     required this.fmtDate,
     required this.isDark,
     required this.titleColor,
-    required this.onCompleted,
   });
 
   @override
@@ -432,12 +434,33 @@ class _BookingCard extends StatelessWidget {
         booking['clientName']?.toString().trim().isNotEmpty == true
         ? booking['clientName'].toString().trim()
         : 'pro_req_client'.tr();
-    final description = booking['description']?.toString() ?? '';
-    final serviceType = localizeServiceType(booking['serviceType']?.toString());
-    final address = booking['address']?.toString() ?? '';
-    final price = booking['price']?.toString() ?? '';
-    final dateLabel = fmtDate(booking['scheduledDate'] ?? booking['createdAt']);
-    final bookingId = booking['id']?.toString() ?? '';
+    final description = _bookingText(booking, const [
+      'description',
+      'requestDescription',
+      'problemDescription',
+      'details',
+      'notes',
+    ]);
+    final serviceType = localizeServiceType(
+      _bookingText(booking, const ['serviceType', 'category', 'service']),
+    );
+    final address = _bookingText(booking, const [
+      'address',
+      'clientAddress',
+      'locationLabel',
+      'location',
+    ]);
+    final price = _bookingText(booking, const [
+      'price',
+      'amount',
+      'budget',
+      'baseAmount',
+    ]);
+    final dateLabel = fmtDate(
+      _bookingText(booking, const ['scheduledDate', 'dateLabel']).isNotEmpty
+          ? booking['scheduledDate'] ?? booking['dateLabel']
+          : booking['createdAt'],
+    );
     final isPending = status == 'en_attente';
     final isUrgent =
         booking['isUrgent'] == true || description.trimLeft().startsWith('🚨');
@@ -626,39 +649,18 @@ class _BookingCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    AnimatedRotation(
-                      turns: isExpanded ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 180),
-                      child: Icon(
-                        Icons.expand_more_rounded,
+                    IconButton(
+                      tooltip: 'pro_req_show_details'.tr(),
+                      onPressed: onTap,
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.chevron_right_rounded,
                         color: AppTheme.subtitleColorOf(context),
                       ),
                     ),
                   ],
                 ),
               ),
-
-              // détails expandables
-              AnimatedCrossFade(
-                firstChild: const SizedBox.shrink(),
-                secondChild: _ExpandedDetails(
-                  booking: booking,
-                  bookingId: bookingId,
-                  serviceType: serviceType,
-                  address: address,
-                  dateLabel: dateLabel,
-                  price: price,
-                  description: description,
-                  status: status,
-                  isDark: isDark,
-                  context: context,
-                  onCompleted: onCompleted,
-                ),
-                crossFadeState: isExpanded
-                    ? CrossFadeState.showSecond
-                    : CrossFadeState.showFirst,
-                duration: const Duration(milliseconds: 220),
-              ),
             ],
           ),
         ),
@@ -667,363 +669,322 @@ class _BookingCard extends StatelessWidget {
   }
 }
 
-//détails expandables
-class _ExpandedDetails extends StatelessWidget {
-  final Map<String, dynamic> booking;
-  final String bookingId;
-  final String serviceType;
-  final String address;
-  final String dateLabel;
-  final String price;
-  final String description;
-  final String status;
-  final bool isDark;
-  final BuildContext context;
-  final Future<void> Function(Map<String, dynamic>) onCompleted;
-
-  const _ExpandedDetails({
+class _ProfessionalRequestDetailsScreen extends StatelessWidget {
+  const _ProfessionalRequestDetailsScreen({
     required this.booking,
-    required this.bookingId,
-    required this.serviceType,
-    required this.address,
-    required this.dateLabel,
-    required this.price,
-    required this.description,
-    required this.status,
-    required this.isDark,
-    required this.context,
+    required this.statusColor,
+    required this.statusLabel,
+    required this.fmtDate,
     required this.onCompleted,
   });
 
-  @override
-  Widget build(BuildContext ctx) {
-    final divColor = isDark ? AppTheme.darkDivider : const Color(0xFFF1F5F9);
-    final canChat =
-        status == 'confirmee' ||
-        status == 'terminee' ||
-        (status == 'annulee' && booking['acceptedAt'] is Timestamp);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Divider(height: 1, color: divColor),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Grille infos
-              Row(
-                children: [
-                  _InfoChip(
-                    icon: Icons.location_on_rounded,
-                    label: address,
-                    color: const Color(0xFFE05D38),
-                  ),
-                  const SizedBox(width: 10),
-                  _InfoChip(
-                    icon: Icons.schedule_rounded,
-                    label: dateLabel,
-                    color: const Color(0xFF0D544E),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  _InfoChip(
-                    icon: Icons.build_rounded,
-                    label: localizeServiceType(serviceType),
-                    color: const Color(0xFF64748B),
-                  ),
-                  const SizedBox(width: 10),
-                  _InfoChip(
-                    icon: Icons.payments_rounded,
-                    label: price,
-                    color: const Color(0xFFE05D38),
-                  ),
-                ],
-              ),
-              if (description.trim().isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: booking['isUrgent'] == true
-                        ? const Color(0xFFDC2626).withValues(alpha: 0.07)
-                        : (isDark
-                              ? const Color(0xFF0F172A)
-                              : const Color(0xFFF8FAFC)),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: booking['isUrgent'] == true
-                          ? const Color(0xFFDC2626).withValues(alpha: 0.25)
-                          : (isDark
-                                ? AppTheme.darkDivider
-                                : const Color(0xFFE2E8F0)),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'pro_req_description_label'.tr(),
-                        style: TextStyle(
-                          color: booking['isUrgent'] == true
-                              ? const Color(0xFFDC2626)
-                              : AppTheme.subtitleColorOf(ctx),
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        description
-                            .trimLeft()
-                            .replaceFirst('🚨', '')
-                            .trimLeft(),
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: AppTheme.titleColorOf(ctx),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              if (booking['clientLocationShared'] == true &&
-                  booking['clientLatitude'] is num &&
-                  booking['clientLongitude'] is num) ...[
-                const SizedBox(height: 8),
-                _InfoChip(
-                  icon: Icons.my_location_rounded,
-                  label:
-                      '${'pro_req_shared_location'.tr()}: '
-                      '${(booking['clientLatitude'] as num).toStringAsFixed(5)}, '
-                      '${(booking['clientLongitude'] as num).toStringAsFixed(5)}',
-                  color: const Color(0xFF0D9488),
-                ),
-              ],
-              BookingReportButton(booking: booking, isProfessional: true),
-              const SizedBox(height: 14),
-              // Boutons Refuser / Accepter (si en attente)
-              if (status == 'en_attente') ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _updateStatus(ctx, 'annulee'),
-                        icon: const Icon(Icons.close_rounded, size: 16),
-                        label: Text(ctx.tr('pro_req_refuse')),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFDC2626),
-                          side: const BorderSide(color: Color(0xFFDC2626)),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _updateStatus(ctx, 'confirmee'),
-                        icon: const Icon(Icons.check_rounded, size: 16),
-                        label: Text(ctx.tr('pro_req_accept')),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFE05D38),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ] else if (status == 'confirmee') ...[
-                // Bouton Terminer
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _updateStatus(ctx, 'terminee'),
-                    icon: const Icon(Icons.done_all_rounded, size: 16),
-                    label: Text(ctx.tr('pro_req_mark_done')),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF10B981),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                    ),
-                  ),
-                ),
-              ],
-              if (status == 'terminee' && bookingId.isNotEmpty) ...[
-                if (booking['proReviewSubmitted'] == true)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(
-                      Icons.check_circle_rounded,
-                      color: Color(0xFF10B981),
-                    ),
-                    title: Text(
-                      '${'rating_already_submitted'.tr()} ${booking['clientName'] ?? 'pro_req_client'.tr()}',
-                    ),
-                  )
-                else
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => onCompleted(booking),
-                      icon: const Icon(Icons.star_rate_rounded),
-                      label: Text('rating_rate_client'.tr()),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF0D544E),
-                        side: BorderSide(
-                          color: Theme.of(ctx).colorScheme.outlineVariant,
-                        ),
-                        shape: const StadiumBorder(),
-                        minimumSize: const Size.fromHeight(52),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-              ],
-              if (canChat) ...[
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => Navigator.of(ctx).push(
-                      MaterialPageRoute(
-                        builder: (_) => BookingChatScreen(booking: booking),
-                      ),
-                    ),
-                    icon: const Icon(Icons.chat_bubble_outline_rounded),
-                    label: Text(ctx.tr('booking_chat_action')),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF14532D),
-                      side: const BorderSide(color: Color(0xFF14532D)),
-                      shape: const StadiumBorder(),
-                      minimumSize: const Size.fromHeight(52),
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: (booking['clientId']?.toString() ?? '').isEmpty
-                        ? null
-                        : () => CallService.instance.startCall(
-                            calleeId: booking['clientId'].toString(),
-                            calleeName:
-                                booking['clientName']?.toString() ??
-                                'pro_req_client'.tr(),
-                            bookingId: bookingId,
-                            serviceType: serviceType,
-                          ),
-                    icon: const Icon(Icons.call_rounded),
-                    label: Text(ctx.tr('call_client')),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF0D544E),
-                      side: const BorderSide(color: Color(0xFF0D544E)),
-                      shape: const StadiumBorder(),
-                      minimumSize: const Size.fromHeight(52),
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _updateStatus(BuildContext ctx, String newStatus) async {
-    final messenger = ScaffoldMessenger.of(ctx);
-    final successMessage = newStatus == 'confirmee'
-        ? ctx.tr('pro_req_accepted_snack')
-        : newStatus == 'terminee'
-        ? ctx.tr('pro_req_done_snack')
-        : ctx.tr('pro_req_refused_snack');
-    final errorMessage = ctx.tr('error');
-    final ok = await FirebaseService().updateBookingStatus(
-      bookingId,
-      newStatus,
-    );
-    final msg = ok ? successMessage : errorMessage;
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: ok
-            ? (newStatus == 'annulee'
-                  ? const Color(0xFFDC2626)
-                  : const Color(0xFF10B981))
-            : const Color(0xFFDC2626),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-    if (ok && newStatus == 'terminee') {
-      final completedBooking = Map<String, dynamic>.from(booking)
-        ..['status'] = 'terminee';
-      await onCompleted(completedBooking);
-    }
-  }
-}
-
-// info chip
-class _InfoChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  const _InfoChip({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
+  final Map<String, dynamic> booking;
+  final Color Function(String) statusColor;
+  final String Function(String, BuildContext) statusLabel;
+  final String Function(dynamic) fmtDate;
+  final Future<void> Function(Map<String, dynamic>) onCompleted;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isDark ? AppTheme.darkDivider : const Color(0xFFE2E8F0),
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.titleColorOf(context),
-                ),
-                overflow: TextOverflow.ellipsis,
+    final status = _normalizeBookingStatus(booking['status']);
+    final clientName = _bookingText(booking, const ['clientName', 'userName']);
+    final serviceType = localizeServiceType(
+      _bookingText(booking, const ['serviceType', 'category', 'service']),
+    );
+    final address = _bookingText(booking, const [
+      'address',
+      'clientAddress',
+      'locationLabel',
+      'location',
+    ]);
+    final price = _bookingText(booking, const [
+      'price',
+      'amount',
+      'budget',
+      'baseAmount',
+    ]);
+    final description = _bookingText(booking, const [
+      'description',
+      'requestDescription',
+      'problemDescription',
+      'details',
+      'notes',
+    ]);
+    final dateValue = _bookingText(booking, const [
+      'scheduledDate',
+      'dateLabel',
+    ]);
+    final dateLabel = fmtDate(
+      dateValue.isNotEmpty
+          ? booking['scheduledDate'] ?? booking['dateLabel']
+          : booking['createdAt'],
+    );
+    final name = clientName.isEmpty ? 'pro_req_client'.tr() : clientName;
+    final textColor = AppTheme.titleColorOf(context);
+
+    return Scaffold(
+      backgroundColor: isDark
+          ? AppTheme.darkBackground
+          : const Color(0xFFFAF7F2),
+      appBar: AppBar(
+        title: Text('pro_req_details_title'.tr()),
+        backgroundColor: const Color(0xFF0F2D2A),
+        foregroundColor: Colors.white,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          Card(
+            color: isDark ? AppTheme.darkCard : Colors.white,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  BookingClientAvatar(
+                    booking: booking,
+                    size: 50,
+                    borderRadius: 25,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: TextStyle(
+                            color: textColor,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          serviceType.isEmpty ? '—' : serviceType,
+                          style: TextStyle(
+                            color: AppTheme.subtitleColorOf(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: statusColor(status).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      statusLabel(status, context),
+                      style: TextStyle(
+                        color: statusColor(status),
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            color: isDark ? AppTheme.darkCard : Colors.white,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _RequestDetailValue(
+                    icon: Icons.location_on_outlined,
+                    label: 'pro_req_detail_location'.tr(),
+                    value: address,
+                  ),
+                  _RequestDetailValue(
+                    icon: Icons.schedule_outlined,
+                    label: 'pro_req_detail_schedule'.tr(),
+                    value: dateLabel,
+                  ),
+                  _RequestDetailValue(
+                    icon: Icons.handyman_outlined,
+                    label: 'pro_req_detail_service'.tr(),
+                    value: serviceType,
+                  ),
+                  _RequestDetailValue(
+                    icon: Icons.payments_outlined,
+                    label: 'pro_req_detail_price'.tr(),
+                    value: price,
+                  ),
+                  const Divider(height: 24),
+                  Text(
+                    'pro_req_description_label'.tr(),
+                    style: TextStyle(
+                      color: textColor,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    description.trim().isEmpty
+                        ? 'pro_req_no_description'.tr()
+                        : description.trim().replaceFirst('🚨', '').trim(),
+                    style: TextStyle(
+                      color: AppTheme.subtitleColorOf(context),
+                      height: 1.45,
+                    ),
+                  ),
+                  if (booking['clientLocationShared'] == true &&
+                      booking['clientLatitude'] is num &&
+                      booking['clientLongitude'] is num) ...[
+                    const Divider(height: 24),
+                    _RequestDetailValue(
+                      icon: Icons.my_location_outlined,
+                      label: 'pro_req_shared_location'.tr(),
+                      value:
+                          '${(booking['clientLatitude'] as num).toStringAsFixed(5)}, ${(booking['clientLongitude'] as num).toStringAsFixed(5)}',
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          BookingReportButton(booking: booking, isProfessional: true),
+          const SizedBox(height: 8),
+          if (status == 'en_attente')
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        _changeRequestStatus(context, 'annulee', onCompleted),
+                    child: Text('pro_req_refuse'.tr()),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () =>
+                        _changeRequestStatus(context, 'confirmee', onCompleted),
+                    child: Text('pro_req_accept'.tr()),
+                  ),
+                ),
+              ],
+            )
+          else if (status == 'confirmee')
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () =>
+                    _changeRequestStatus(context, 'terminee', onCompleted),
+                icon: const Icon(Icons.done_all),
+                label: Text('pro_req_mark_done'.tr()),
+              ),
+            ),
+          if (status == 'terminee' && booking['proReviewSubmitted'] != true)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => onCompleted(booking),
+                icon: const Icon(Icons.star_outline),
+                label: Text('rating_rate_client'.tr()),
+              ),
+            ),
+          if (status == 'confirmee' || status == 'terminee')
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => BookingChatScreen(booking: booking),
+                  ),
+                ),
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: Text('booking_chat_action'.tr()),
+              ),
+            ),
+        ],
       ),
     );
   }
+
+  Future<void> _changeRequestStatus(
+    BuildContext context,
+    String newStatus,
+    Future<void> Function(Map<String, dynamic>) onCompleted,
+  ) async {
+    final bookingId = booking['id']?.toString() ?? '';
+    if (bookingId.isEmpty) return;
+    final ok = await FirebaseService().updateBookingStatus(
+      bookingId,
+      newStatus,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? (newStatus == 'confirmee'
+                    ? 'pro_req_accepted_snack'.tr()
+                    : newStatus == 'terminee'
+                    ? 'pro_req_done_snack'.tr()
+                    : 'pro_req_refused_snack'.tr())
+              : 'error'.tr(),
+        ),
+      ),
+    );
+    if (ok && newStatus == 'terminee') {
+      await onCompleted({...booking, 'status': 'terminee'});
+    }
+  }
+}
+
+class _RequestDetailValue extends StatelessWidget {
+  const _RequestDetailValue({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: const Color(0xFF0D766E)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: AppTheme.subtitleColorOf(context),
+                  fontSize: 12,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                value.trim().isEmpty ? '—' : value,
+                style: TextStyle(
+                  color: AppTheme.titleColorOf(context),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

@@ -20,10 +20,7 @@ class BookingReportButton extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      // This button can be inside the professional's request bottom sheet.
-      // Present the report form on the root navigator to avoid nesting modal
-      // routes in the sheet's navigator and tearing down inherited elements
-      // while the parent request sheet is still mounted.
+    
       useRootNavigator: true,
       builder: (_) =>
           _BookingReportForm(booking: booking, isProfessional: isProfessional),

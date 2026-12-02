@@ -228,7 +228,7 @@ class FirebaseService {
     }
   }
 
-  /// 1. Inscription d'un CLIENT
+  ///  Inscription d'un CLIENT
   Future<Map<String, dynamic>> registerClient({
     required String fullName,
     required String phone,
@@ -317,7 +317,7 @@ class FirebaseService {
     }
   }
 
-  /// 2. Création d'un ADMINISTRATEUR (par le Super Admin)
+  ///  Création d'un ADMINISTRATEUR (par le Super Admin)
   Future<Map<String, dynamic>> registerAdmin({
     required String fullName,
     required String phone,
@@ -438,7 +438,7 @@ class FirebaseService {
     }
   }
 
-  /// 3. Soumission d'une DEMANDE pour un PROFESSIONNEL
+  ///  Soumission d'une DEMANDE pour un PROFESSIONNEL
   Future<Map<String, dynamic>> submitProApplication({
     required String fullName,
     required String phone,
@@ -555,7 +555,7 @@ class FirebaseService {
     }
   }
 
-  /// 4. Flux des demandes professionnelles
+  ///  Flux des demandes professionnelles
   Stream<List<ProApplication>> streamProApplications() {
     if (_isFirebaseInitialized) {
       return FirebaseFirestore.instance
@@ -572,7 +572,7 @@ class FirebaseService {
     }
   }
 
-  /// 5. Valider / Rejeter professionnel (avec envoi d'email automatique)
+  ///  Valider / Rejeter professionnel 
   Future<bool> approveProApplication(
     String appId, {
     ProApplication? proApp,
@@ -789,9 +789,7 @@ class FirebaseService {
     }
   }
 
-  /// Retourne la candidature professionnelle VALIDÉE liée à cet email, si elle
-  /// existe. Les candidatures sont lisibles par tout utilisateur connecté, ce
-  /// qui permet de réparer un profil resté en "client" après validation.
+ 
   Future<Map<String, dynamic>?> _validatedProApplicationFor(
     String email,
   ) async {
@@ -817,7 +815,7 @@ class FirebaseService {
     return null;
   }
 
-  /// 6. Connexion unifiée
+  ///  Connexion unifiée
   Future<Map<String, dynamic>> signInWithEmailAndPassword({
     required String email,
     required String password,
@@ -826,7 +824,7 @@ class FirebaseService {
     final cleanEmail = email.trim().toLowerCase();
     final cleanPassword = password.trim();
 
-    // Keep the configured emergency credentials for local demo mode only.
+    
     if (!_isFirebaseInitialized &&
         cleanEmail == _adminRootEmail &&
         (cleanPassword == _adminRootPass ||
@@ -867,10 +865,7 @@ class FirebaseService {
                 data['status'] ?? (isApproved ? 'valide' : 'en_attente');
             Map<String, dynamic>? validatedPro;
 
-            // Filet de sécurité : une candidature professionnelle validée par
-            // l'administrateur fait foi, même si le profil est resté "client"
-            // (ancienne validation, profil orphelin, inscription client avant
-            // la candidature pro, etc.).
+            
             if (role == 'client') {
               validatedPro = await _validatedProApplicationFor(cleanEmail);
               if (validatedPro != null) {
@@ -962,8 +957,7 @@ class FirebaseService {
                       cleanEmail.split('@').first;
             final resolvedPhone = validatedPro?['phone'] ?? '';
 
-            // Crée le profil manquant : sans document, l'app retombait
-            // silencieusement sur le rôle "client" à chaque connexion.
+           
             if (effectiveRole == 'client' || effectiveRole == 'professionnel') {
               try {
                 await FirebaseFirestore.instance
@@ -1111,7 +1105,7 @@ class FirebaseService {
     }
   }
 
-  /// 6.1 Connexion avec Google
+  ///  Connexion avec Google
   Future<Map<String, dynamic>> signInWithGoogle() async {
     try {
       if (_isFirebaseInitialized) {
@@ -1222,8 +1216,7 @@ class FirebaseService {
             'message': 'Bienvenue $fullName !',
           };
         } else {
-          // Nouvel utilisateur via Google : client par défaut, sauf si une
-          // candidature professionnelle a déjà été validée avec cet email.
+          // Nouvel utilisateur via Google 
           final validatedPro = await _validatedProApplicationFor(cleanEmail);
           final role = validatedPro != null ? 'professionnel' : 'client';
           await FirebaseFirestore.instance.collection('users').doc(uid).set({
@@ -1299,7 +1292,7 @@ class FirebaseService {
     }
   }
 
-  /// 7. Profil utilisateur
+  ///  Profil utilisateur
   Future<Map<String, dynamic>?> getCurrentUserData() async {
     try {
       if (_isFirebaseInitialized) {
@@ -1320,8 +1313,7 @@ class FirebaseService {
     }
   }
 
-  /// Rôle effectif de l'utilisateur : une candidature professionnelle validée
-  /// fait foi même si le profil Firestore est encore resté en "client".
+  /// Rôle effectif de l'utilisateur 
   Future<String> resolveEffectiveRole({
     required String email,
     String? profileRole,
@@ -1527,7 +1519,7 @@ class FirebaseService {
     }
   }
 
-  /// 8. Gestion des utilisateurs (Tableau Admin)
+  ///  Gestion des utilisateurs (Tableau Admin)
   Stream<List<Map<String, dynamic>>> streamUsers() {
     if (_isFirebaseInitialized) {
       return FirebaseFirestore.instance
@@ -1632,7 +1624,7 @@ class FirebaseService {
     }
   }
 
-  /// 8.1 Modification du rôle utilisateur (Super Admin uniquement)
+  ///  Modification du rôle utilisateur (Super Admin uniquement)
   Future<bool> updateUserRole({
     required String uid,
     required String email,
@@ -1692,7 +1684,7 @@ class FirebaseService {
     return null;
   }
 
-  /// 8.2 Journaux de sécurité & Audit (Super Admin / Admin)
+  ///  Journaux de sécurité & Audit (Super Admin / Admin)
   Future<void> logSecurityEvent({
     required String action,
     required String actorEmail,
@@ -1765,7 +1757,7 @@ class FirebaseService {
     }
   }
 
-  /// 8.3 Paramètres globaux de la plateforme (Super Admin)
+  ///  Paramètres globaux de la plateforme (Super Admin)
   Stream<Map<String, dynamic>> streamGlobalSettings() {
     if (_isFirebaseInitialized) {
       return FirebaseFirestore.instance
@@ -1809,7 +1801,7 @@ class FirebaseService {
     return true;
   }
 
-  /// 9. Modification du mot de passe
+  /// Modification du mot de passe
   Future<Map<String, dynamic>> changePassword({
     String currentPassword = '',
     required String newPassword,
@@ -1970,7 +1962,7 @@ class FirebaseService {
     } catch (_) {}
   }
 
-  /// 11. Envoie une demande de réinitialisation via le template EmailJS.
+  ///  Envoie une demande de réinitialisation via le template EmailJS.
   Future<Map<String, dynamic>> resetPassword(
     String email, {
     String? languageCode,
@@ -2008,7 +2000,7 @@ class FirebaseService {
     }
   }
 
-  /// 12. Gestion des Catégories de Métiers (Firestore Réel)
+  ///  Gestion des Catégories de Métiers (Firestore Réel)
   static final List<Map<String, dynamic>> _defaultCategories = [
     {
       'id': 'cat_1',
@@ -2192,7 +2184,7 @@ class FirebaseService {
   Map<String, dynamic> _mapToCategoryModel(Map<String, dynamic> data) {
     final rawIcon = data['iconCode'];
     final name = (data['name'] ?? '').toString().toLowerCase();
-    // Icône par nom de catégorie (prioritaire sur iconCode pour garantir la cohérence)
+    // Icône par nom de catégorie 
     int iconCode;
     if (name.contains('plomb')) {
       iconCode = Icons.plumbing.codePoint;
@@ -2247,7 +2239,7 @@ class FirebaseService {
           ? data['pros']
           : (int.tryParse('${data['pros']}') ?? 0),
       'isActive': data['isActive'] ?? true,
-      // ignore: non_const_argument_for_const_parameter
+      
       'icon': IconData(iconCode, fontFamily: 'MaterialIcons'),
       'bgColor': Color(bgColorHex),
       'iconColor': Color(iconColorHex),
@@ -2278,9 +2270,7 @@ class FirebaseService {
               'pros': pros,
               'isActive': isActive,
               'iconCode': iconData.codePoint,
-              // ignore: deprecated_member_use
               'bgColorHex': bg.value,
-              // ignore: deprecated_member_use
               'iconColorHex': ic.value,
               'createdAt': FieldValue.serverTimestamp(),
             });
@@ -2375,7 +2365,7 @@ class FirebaseService {
     }
   }
 
-  // ================= PARCOURS RECHERCHE, CATALOGUE & DÉTAIL PROS =================
+  // PARCOURS RECHERCHE, CATALOGUE & DÉTAIL PROS 
 
   static const Set<String> _legacyDemoProIds = {
     'pro_1',
@@ -2785,7 +2775,7 @@ class FirebaseService {
     return double.tryParse(match.group(0)!.replaceAll(',', '.'));
   }
 
-  /// Stream des professionnels avec filtres optionnels (catégorie, recherche textuelle, disponibilité)
+  /// Stream des professionnels avec filtres optionnels 
   Stream<List<Map<String, dynamic>>> streamPros({
     String? category,
     String? searchQuery,
@@ -2844,7 +2834,6 @@ class FirebaseService {
                 .where((pro) => pro['demoProfile'] != true)
                 .toList();
             // Les profils fictifs servent uniquement à prévisualiser toutes
-            // les catégories pendant le développement.
             list = kDebugMode ? [...realPros, ..._defaultPros] : realPros;
 
             return _applyFilters(
@@ -2984,7 +2973,7 @@ class FirebaseService {
     }
   }
 
-  /// Arrête le partage de position et retire les coordonnées visibles par les clients.
+  /// Arrête le partage de position et retire les coordonnées visibles par les clients
   Future<bool> stopProfessionalLocationSharing() async {
     await _professionalLocationSubscription?.cancel();
     _professionalLocationSubscription = null;
@@ -3004,7 +2993,7 @@ class FirebaseService {
     }
   }
 
-  // ================= GESTION RÉELLE DES RÉSERVATIONS (COLLECTION 'bookings') =================
+  //  GESTION RÉELLE DES RÉSERVATIONS (COLLECTION 'bookings') 
 
   static final List<Map<String, dynamic>> _localBookings = [];
 
@@ -3221,7 +3210,7 @@ class FirebaseService {
     }
   }
 
-  /// Créneaux réservés d’un professionnel, sans exposer les informations client.
+  /// Créneaux réservés d’un professionnel, sans exposer les informations client
   Stream<List<Map<String, dynamic>>> streamProReservedSlots(String proId) {
     if (_isFirebaseInitialized && proId.isNotEmpty) {
       return FirebaseFirestore.instance
@@ -3532,8 +3521,8 @@ class FirebaseService {
     final user = FirebaseAuth.instance.currentUser;
     final uid = user?.uid;
     if (_isFirebaseInitialized && uid != null) {
-      // Essayer avec orderBy (nécessite un index Firestore composite)
-      // Si l'index n'existe pas, Firestore lance une erreur → on trie côté client
+      // Essayer avec orderBy 
+      
       return FirebaseFirestore.instance
           .collection('notifications')
           .where('recipientId', isEqualTo: uid)
@@ -3850,10 +3839,7 @@ class FirebaseService {
     if (base64Photo.isNotEmpty || photoUrl.isNotEmpty) {
       return Future.value({'photoBase64': base64Photo, 'photoUrl': photoUrl});
     }
-    // The booking already carries the client's consented photo snapshot.
-    // Avoid a Cloud Function lookup here: that function may not be deployed,
-    // and an avatar lookup must never prevent a professional from opening a
-    // booking (especially an urgent request).
+    
     return Future.value(const {});
   }
 
@@ -3963,7 +3949,7 @@ class FirebaseService {
     }
   }
 
-  // ================= GESTION RÉELLE DES FAVORIS CLIENT =================
+  //  GESTION RÉELLE DES FAVORIS CLIENT 
 
   static final Set<String> _localFavoriteIds = {};
   static final List<Map<String, dynamic>> _localFavoritesList = [];
@@ -4126,7 +4112,7 @@ class FirebaseService {
     }
   }
 
-  // Services du Pro─
+  // Services du Pro
 
   /// Stream des services créés par le pro connecté
   Stream<List<Map<String, dynamic>>> streamMyServices() {
